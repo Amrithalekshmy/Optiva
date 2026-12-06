@@ -63,7 +63,7 @@ def test_marketplace_access_and_lifecycle(api):
         stored = conn.execute("SELECT prescription FROM listings WHERE id=%s", (shared,)).fetchone()["prescription"]
         assert b"sphere" not in bytes(stored)
     assert api.get(detail_url + "/photos/0").headers["content-type"] == "image/jpeg"
-    assert api.post("/account/logout", content=b"x").status_code == 204
+    assert api.post("/account/logout").status_code == 204
     guest = api.get(detail_url)
     assert guest.json()["prescription"] is None
     assert guest.json()["can_sign_in_to_view"]
@@ -76,12 +76,12 @@ def test_marketplace_access_and_lifecycle(api):
     assert all("prescription" not in item for item in results)
     assert api.get(detail_url).json()["prescription"]["right"]["sphere"] == -1.5
     assert api.get(private_url).json()["prescription"] is None
-    assert api.put(f"/saved/{shared}", content=b"x").status_code == 204
-    assert api.put(f"/saved/{shared}", content=b"x").status_code == 204
+    assert api.put(f"/saved/{shared}").status_code == 204
+    assert api.put(f"/saved/{shared}").status_code == 204
     assert len(api.get("/saved").json()) == 1
-    assert api.delete(f"/saved/{shared}", headers={"Content-Length": "0"}).status_code == 204
+    assert api.delete(f"/saved/{shared}").status_code == 204
     assert not api.get("/saved").json()
-    assert api.delete(detail_url, headers={"Content-Length": "0"}).status_code == 404
+    assert api.delete(detail_url).status_code == 404
     assert api.post(detail_url + "/inquiries", json={"body": "Is this pair still available?"}).status_code == 201
     inquiry = api.get("/account/inquiries").json()[0]
     assert not inquiry["received"]
@@ -92,9 +92,9 @@ def test_marketplace_access_and_lifecycle(api):
     assert api.get("/account/inquiries").json()[0]["received"]
     assert api.put(reply, json={"body": "Yes, it is available."}).status_code == 204
     assert api.put(reply, json={"body": "Duplicate reply"}).status_code == 404
-    assert api.delete(detail_url, headers={"Content-Length": "0"}).status_code == 204
+    assert api.delete(detail_url).status_code == 204
     assert api.get(detail_url).json()["prescription"] is None
-    assert api.post("/account/logout", content=b"x").status_code == 204
+    assert api.post("/account/logout").status_code == 204
     assert api.get(detail_url).status_code == 404
     assert api.get(detail_url + "/photos/0").status_code == 404
 

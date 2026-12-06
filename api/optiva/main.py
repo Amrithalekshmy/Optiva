@@ -38,8 +38,8 @@ async def protect_requests(request: Request, call_next):
         if request.headers.get("origin") != request.app.state.origin:
             return JSONResponse({"detail": "Request origin is not allowed."}, status_code=403)
         max_size = 21 * 1024 * 1024 if request.url.path == "/listings" else 16 * 1024
-        length = request.headers.get("content-length")
-        if length is None or not length.isdecimal():
+        length = request.headers.get("content-length", "0")
+        if request.headers.get("transfer-encoding") or not length.isdecimal():
             return JSONResponse({"detail": "Content length is required."}, status_code=411)
         if int(length) > max_size:
             return JSONResponse({"detail": "Upload is too large."}, status_code=413)
