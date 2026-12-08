@@ -58,7 +58,7 @@ def session_user(request: Request):
         ).fetchone()
 
 def require_user(request: Request):
-    user = session_user(request)
+    user = getattr(request.state, "upload_user", None) or session_user(request)
     if user is None:
         raise HTTPException(401, "Please sign in to continue.")
     return user
