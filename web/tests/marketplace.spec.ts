@@ -26,6 +26,9 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   await page.getByLabel("Description").fill("Lightly worn frames with their original case.");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.locator('input[type="file"]').setInputFiles("public/images/hero.webp");
+  await page.getByText("Measure this frame (optional)").click();
+  await page.getByLabel("Lens width (mm)", { exact: true }).fill("51");
+  await page.getByLabel("I reviewed these measurements and want to include them").check();
   await page.getByLabel("Lens type").selectOption("Single vision");
   await page.getByLabel("Add lens prescription values").check();
   await page.getByRole("group", { name: "Right eye (OD)" }).getByLabel("Sphere").fill("-1.25");
@@ -36,6 +39,8 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   await page.getByRole("button", { name: "Publish listing" }).click();
   await expect(page).toHaveURL(/\/listing\/[a-f0-9-]+$/);
   await expect(page.getByRole("cell", { name: "-1.25" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Frame measurements" })).toBeVisible();
+  await expect(page.getByText("51 mm")).toBeVisible();
   const listingUrl = page.url();
 
   const buyerContext = await browser.newContext({ baseURL: new URL(listingUrl).origin, viewport: page.viewportSize() ?? undefined });
@@ -76,6 +81,52 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   } finally {
     await buyerContext.close();
   }
+});
+
+test("a buyer scans and confirms a private prescription and saves a comfortable frame", async ({ page }) => {
+  await register(page, "Private profile");
+  await page.getByRole("link", { name: "My prescription" }).click();
+  const fixture = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 900; canvas.height = 360;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "white";
+    context.fillRect(0, 0, 900, 360);
+    context.fillStyle = "black";
+    context.font = "42px Arial";
+    context.textAlign = "center";
+    [
+      ["Eye", "SPH", "CYL", "AXIS"], ["OD", "-1.50", "-0.50", "90"], ["OS", "-1.25", "0.00", ""],
+    ].forEach((row, index) => row.forEach((cell, column) =>
+      context.fillText(cell, [100, 300, 500, 700][column], 90 + index * 75)));
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Prescription document").setInputFiles({
+    name: "synthetic-prescription.png", mimeType: "image/png", buffer: Buffer.from(fixture, "base64"),
+  });
+  await page.getByRole("button", { name: "Read document" }).click();
+  await expect(page.getByText("Review the suggested values below.", { exact: false })).toBeVisible({ timeout: 15_000 });
+  const right = page.getByRole("group", { name: "Right eye (OD)" });
+  const left = page.getByRole("group", { name: "Left eye (OS)" });
+  await expect(right.getByLabel("Sphere")).toHaveValue("-1.5");
+  await expect(left.getByLabel("Axis")).toHaveValue("");
+  await right.getByLabel("Sphere").fill("-1.75");
+  await page.getByLabel("Lens type").selectOption("Single vision");
+  await page.getByLabel("Does either eye need prism?").selectOption("false");
+  await page.getByLabel("I checked these values against my current prescription.").check();
+  await page.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByText("Prescription confirmed and saved privately.")).toBeVisible();
+  await page.reload();
+  await expect(right.getByLabel("Sphere")).toHaveValue("-1.75");
+  await page.getByRole("link", { name: "See recommendations" }).click();
+  await expect(page.getByRole("heading", { name: "Frames for your prescription" })).toBeVisible();
+
+  await page.goto("/account/comfortable-frame");
+  await page.getByLabel("Lens width").fill("49");
+  await page.getByRole("button", { name: "Save measurements" }).click();
+  await expect(page.getByText("Measurements saved privately.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Lens width")).toHaveValue("49");
 });
 
 test("home fits the viewport and the editorial photo loads", async ({ page }) => {
