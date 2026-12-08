@@ -40,7 +40,7 @@ def document_pages(data: bytes) -> Iterator[Image.Image]:
                     width, height = page.get_size()
                     if min(width, height) < 8 or max(width, height) / min(width, height) > 20:
                         raise HTTPException(422, "The PDF page size cannot be scanned.")
-                    with closing(page.render(scale=min(4, 2200 / max(width, height)))) as bitmap:
+                    with closing(page.render(scale=min(2.5, 2400 / max(width, height)))) as bitmap:
                         pages.append(bitmap.to_pil().convert("RGB"))
         yield from pages
     except (pdfium.PdfiumError, OSError, ValueError, OverflowError):
