@@ -20,7 +20,7 @@ def standard_power(eye: Eye):
 def explain(buyer: ConfirmedPrescription | None, lens_type: str, seller: Prescription | None) -> Status:
     if lens_type == "Frame only":
         return "new_lenses"
-    if buyer is None or seller is None or buyer.has_prism or lens_type == "Unknown":
+    if buyer is None or seller is None or seller.has_prism is not False or buyer.has_prism or lens_type == "Unknown":
         return "unknown"
     pairs = [(standard_power(getattr(buyer, side)), standard_power(getattr(seller, side)))
              for side in ("right", "left")]

@@ -38,6 +38,7 @@ class Eye(Input):
 class Prescription(Input):
     right: Eye
     left: Eye
+    has_prism: bool | None = None
 
 class ListingInput(Input):
     title: str = Field(min_length=3, max_length=80)
