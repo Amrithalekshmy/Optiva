@@ -44,7 +44,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
     <section className="market shell" id="marketplace">
       <div className="section-heading"><div><span className="eyebrow"><Glasses size={17} /> SHOP PRE-OWNED</span>
         <h2>{filtered ? "Find your pair" : "Explore the marketplace"}</h2></div>
-        {filtered && <Link href="/#marketplace">Clear filters</Link>}
+        <div className="actions">
+          <Link href="/recommendations">Compare with my prescription</Link>
+          {filtered && <Link href="/#marketplace">Clear filters</Link>}
+        </div>
       </div>
       <form action="/#marketplace" className="market-filters">
         <label className="search"><Search size={18} /><span className="sr-only">Search frames</span>

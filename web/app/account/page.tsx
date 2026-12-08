@@ -12,6 +12,10 @@ export default async function AccountPage() {
   const [listings, inquiries] = await Promise.all([fromApi<Listing[]>("/account/listings", true), fromApi<Inquiry[]>("/account/inquiries", true)]);
   return <section className="shell page-space">
     <div className="section-heading"><h1>Your account</h1><SignOut /></div>
+    <nav className="actions" aria-label="Private eyewear profile">
+      <Link className="button outline" href="/account/prescription">My prescription</Link>
+      <Link className="button outline" href="/account/comfortable-frame">My comfortable pair</Link>
+    </nav>
     <div className="account-grid">
       <div className="panel"><h2>Public profile</h2><p>Your display name, city and bio are visible to other members.</p><ProfileForm profile={{ display_name: profile.display_name, city: profile.city, bio: profile.bio }} /><Link className="text-link" href={"/member/" + profile.id}>View public profile</Link></div>
       <div className="panel" id="inquiries"><h2>Inquiries</h2>
