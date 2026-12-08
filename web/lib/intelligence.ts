@@ -29,10 +29,10 @@ export type Measurement = { value: number; source: "manual" | "arm_marking" | "p
 export type RecordedMeasurements = Partial<Record<Dimension, Measurement>>;
 export type FrameDetails = { dimensions: RecordedMeasurements; colour: string | null };
 export type ComfortableFrame = Measurements & { label: string };
-export type FrameInput = Measurements & { colour: string | null; scan_id: string | null };
+export type FrameInput = Measurements & { colour: string | null; scan_id: string | null; keep_asset: boolean };
 export type Box = [number, number, number, number];
 export type FrameScan = {
-  measurements: RecordedMeasurements; warnings: string[]; scan_id: string | null;
+  measurements: RecordedMeasurements; warnings: string[]; scan_id: string | null; has_asset: boolean;
   shape: string | null; colour: string | null;
   overlay: { image_size: [number, number]; outline: Box; lenses: [Box, Box] } | null;
 };

@@ -47,7 +47,7 @@ def digitize(request: Request, front: Annotated[UploadFile, File()],
                 warnings.append("Your ruler measurement differs from the arm marking and was used for the photo scale.")
             measurements["lens_width"] = {"value": reference_lens_mm, "source": "manual", "uncertainty_mm": None}
         result = {"measurements": measurements, "warnings": warnings,
-                  "scan_id": None, "shape": None, "colour": None, "overlay": None}
+                  "scan_id": None, "has_asset": bool(vision), "shape": None, "colour": None, "overlay": None}
         if vision:
             if lens_width is not None:
                 estimates = estimate_dimensions(vision, lens_width)
@@ -57,10 +57,11 @@ def digitize(request: Request, front: Annotated[UploadFile, File()],
                     warnings.append("One or more photo estimates were out of range. Check the ruler reference.")
             else:
                 warnings.append("Enter a ruler-measured lens width to estimate the frame width and lens height.")
-            with pool.connection() as conn:
-                scan_id = save_scan(conn, user["id"], vision.asset, measurements)
-            result.update(scan_id=scan_id, shape=vision.shape, colour=vision.colour,
+            result.update(shape=vision.shape, colour=vision.colour,
                           overlay={"image_size": vision.image_size, "outline": vision.outline, "lenses": vision.lenses})
+        if vision or marked:
+            with pool.connection() as conn:
+                result["scan_id"] = save_scan(conn, user["id"], vision.asset if vision else None, measurements)
         return result
     finally:
         scan_slots.release()
@@ -69,7 +70,7 @@ def digitize(request: Request, front: Annotated[UploadFile, File()],
 def draft_asset(scan_id: UUID, request: Request, user=Depends(require_user)):
     with request.app.state.pool.connection() as conn:
         row = conn.execute("""SELECT asset FROM frame_scan_drafts WHERE id=%s AND member_id=%s
-            AND expires_at > now()""", (scan_id, user["id"])).fetchone()
+            AND expires_at > now() AND asset IS NOT NULL""", (scan_id, user["id"])).fetchone()
     if row is None:
         raise HTTPException(404, "Frame scan not found.")
     return Response(bytes(row["asset"]), media_type="image/png")

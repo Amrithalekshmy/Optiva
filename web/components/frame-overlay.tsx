@@ -26,7 +26,7 @@ export function FrameOverlay({ file, scan }: { file: File; scan: FrameScan }) {
       </div>
       <figcaption>Detected frame and lens boundaries</figcaption>
     </figure>
-    {scan.scan_id && <figure><img className="transparent-preview"
+    {scan.has_asset && scan.scan_id && <figure><img className="transparent-preview"
       src={"/api/frames/drafts/" + scan.scan_id + "/asset"} alt="Transparent frame cutout" />
       <figcaption>Cutout preview</figcaption></figure>}
   </div>;

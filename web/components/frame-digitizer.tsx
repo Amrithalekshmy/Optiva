@@ -20,7 +20,7 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
   const [error, setError] = useState("");
 
   function publishDraft(draft: Measurements, color: string, accepted: boolean, attach: boolean, result = scan) {
-    onChange(accepted ? { ...draft, colour: color.trim() || null, scan_id: attach ? result?.scan_id ?? null : null } : null);
+    onChange(accepted ? { ...draft, colour: color.trim() || null, scan_id: result?.scan_id ?? null, keep_asset: attach } : null);
   }
   function update(field: Dimension, value: number | null) {
     const next = { ...values, [field]: value };
@@ -32,7 +32,15 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
     setValues(next);
     publishDraft(next, colour, include, keepAsset);
   }
+  function clearSuggested(current: Measurements): Measurements {
+    const next = { ...current };
+    for (const [key] of dimensions) {
+      if (scan?.measurements[key]?.value === next[key]) delete next[key];
+    }
+    return next;
+  }
   function invalidate() {
+    setValues(clearSuggested);
     setScan(undefined);
     setInclude(false);
     setError("");
@@ -57,7 +65,7 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
     try {
       const result = await callApi<FrameScan>("/frames/digitize", "POST", form);
       setScan(result);
-      const next = { ...values };
+      const next = clearSuggested(values);
       for (const [key] of dimensions) {
         if (result.measurements[key]) next[key] = result.measurements[key].value;
       }
@@ -100,7 +108,7 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
       <FrameFields values={values} onChange={update} estimates={scan?.measurements} />
       <label>Frame colour<input maxLength={32} value={colour}
         onChange={(event) => { setColour(event.target.value); publishDraft(values, event.target.value, include, keepAsset); }} /></label>
-      {scan?.scan_id && <label className="check"><input type="checkbox" checked={keepAsset} onChange={(event) => {
+      {scan?.has_asset && <label className="check"><input type="checkbox" checked={keepAsset} onChange={(event) => {
         setKeepAsset(event.target.checked); publishDraft(values, colour, include, event.target.checked);
       }} /> Keep the cutout in my listing record</label>}
       <label className="check"><input type="checkbox" checked={include} disabled={busy} onChange={(event) => {
