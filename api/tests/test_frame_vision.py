@@ -1,9 +1,11 @@
 from io import BytesIO
+import os
+from shutil import which
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
-from optiva.arm_scan import parse_markings
+from optiva.arm_scan import parse_markings, scan_marking
 from optiva.frame_vision import analyze_front, estimate_dimensions
 
 def synthetic_frame():
@@ -37,3 +39,12 @@ def test_missing_boundaries_and_conflicting_markings_are_not_guessed():
     assert parse_markings(["52□18 140"]) == {"lens_width": 52, "bridge": 18, "temple_length": 140}
     assert parse_markings(["52□18 140  48-20-135"]) == {}
     assert parse_markings(["MODEL 77855388 ONLY"]) == {}
+    assert parse_markings(["5218 140"]) == {}
+
+def test_real_arm_ocr_reads_light_markings_on_dark_acetate():
+    if not which(os.environ.get("TESSERACT_CMD", "tesseract")):
+        pytest.skip("Tesseract is required to run the real OCR integration test")
+    arm = Image.new("RGB", (700, 180), "#201d1b")
+    ImageDraw.Draw(arm).text((350, 90), "52-18-140", fill="white",
+                            font=ImageFont.load_default(size=64), anchor="mm")
+    assert scan_marking(arm) == {"lens_width": 52, "bridge": 18, "temple_length": 140}
