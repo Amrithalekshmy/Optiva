@@ -4,7 +4,7 @@ from PIL import Image
 
 from .ocr import recognize
 
-MARKING = re.compile(r"(?<![A-Z0-9])([2-8]\d)\s*(?:[□▢▫◻|xX-]|\[\s*\])?\s*([1-3]\d)\s*[- ]\s*([7-9]\d|1[0-8]\d|190)(?![A-Z0-9])")
+MARKING = re.compile(r"(?<![A-Z0-9])([2-8]\d)(?:\s*(?:[□▢▫◻|xX-]|\[\s*\])\s*|\s+)([1-3]\d)\s*[- ]\s*([7-9]\d|1[0-8]\d|190)(?![A-Z0-9])")
 
 def parse_markings(lines: list[str]):
     sizes = set()

@@ -32,7 +32,12 @@ def recognize(image: Image.Image, page_mode: int = 6) -> list[list[Word]]:
             [os.environ.get("TESSERACT_CMD", "tesseract"), "stdin", "stdout",
              "-l", "eng", "--psm", str(page_mode), "tsv"],
             input=payload.getvalue(), capture_output=True, timeout=6, check=True,
-            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+            env={
+                **{name: os.environ[name] for name in (
+                    "PATH", "SYSTEMROOT", "WINDIR", "LANG", "TESSDATA_PREFIX", "LD_LIBRARY_PATH",
+                ) if name in os.environ},
+                "OMP_THREAD_LIMIT": "1",
+            },
         )
     except (OSError, subprocess.CalledProcessError):
         raise HTTPException(503, "Scanning is unavailable. You can enter the values manually.") from None

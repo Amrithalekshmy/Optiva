@@ -5,6 +5,9 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
+# The API limits simultaneous scans; keep OpenCV from spawning a thread pool per request.
+cv.setNumThreads(1)
+
 Box = tuple[int, int, int, int]
 
 @dataclass
