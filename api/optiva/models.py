@@ -1,5 +1,5 @@
 from typing import Annotated, Literal
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 Condition = Literal["Like new", "Very good", "Good", "Fair"]
 Shape = Literal["Round", "Square", "Rectangle", "Cat-eye", "Other"]
@@ -9,6 +9,13 @@ Password = Annotated[str, StringConstraints(min_length=12, max_length=128, strip
 
 class Input(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_nul(cls, value):
+        if isinstance(value, str) and "\x00" in value:
+            raise ValueError("Text cannot contain a NUL character.")
+        return value
 
 class Credentials(Input):
     email: EmailStr

@@ -23,6 +23,8 @@ def browse(request: Request, q: Annotated[str, Query(max_length=100)] = "",
            lens_type: LensType | None = None, sort: Sort = "newest",
            max_price: Annotated[int | None, Query(ge=1, le=100000)] = None,
            seller: UUID | None = None, page: Annotated[int, Query(ge=1, le=1000)] = 1):
+    if "\x00" in q:
+        raise HTTPException(422, "Enter a valid search term.")
     conditions = [sql.SQL("l.active")]
     params = []
     for word in q.lower().split():
