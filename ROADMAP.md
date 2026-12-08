@@ -9,16 +9,17 @@
 
 ## Phase 2 — Prescription and frame data
 
-- Consent-based prescription OCR with manual confirmation, limited source-image retention and an audit trail.
-- Read printed frame dimensions and infer measurements from calibrated photos. Report confidence and support manual corrections.
-- Discover potential replacements for broken frames by model and dimensions.
-- Evaluate lens compatibility as a screening signal. Communicate uncertainty and recommend professional review.
+- Shipped English prescription OCR for images and PDFs with manual confirmation, private encrypted storage and deletion.
+- Shipped conservative prescription comparisons and recent marketplace recommendations with professional verification guidance.
+- Shipped frame arm OCR, calibrated OpenCV estimates, quality checks, measurement overlays and manually corrected dimensions.
+- Shipped owner-controlled transparent frame cutouts and private measurements for a comfortable pair.
 
 ## Phase 3 — Fit and virtual try-on
 
 - Learn fit preferences from measurements of a member’s comfortable glasses.
 - Build virtual try-on from approved seller imagery. Evaluate lighting, pose, accuracy and accessibility across devices.
-- Add reusable frame measurements and seller guidance on photo quality.
+- Improve photo guidance and broaden segmentation coverage before using frame assets in virtual try-on.
+- Explore broken-frame replacement discovery as a separate feature built on confirmed frame dimensions.
 
 ## Phase 4 — Requests, alerts and exchanges
 

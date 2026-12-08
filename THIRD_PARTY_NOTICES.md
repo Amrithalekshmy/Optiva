@@ -11,5 +11,9 @@ Optiva uses separately licensed dependencies. Preserve each package’s included
 | cryptography | Apache-2.0 or BSD-3-Clause |
 | Pillow | HPND |
 | PostgreSQL | PostgreSQL License |
+| Tesseract and English language data | Apache-2.0 |
+| OpenCV and opencv-python-headless | Apache-2.0 with bundled component notices |
+| pypdfium2 and PDFium | BSD-3-Clause, Apache-2.0 and PDFium bundled component notices |
+| NumPy | BSD-3-Clause |
 
 The eyewear photographs created for Optiva are project assets. They do not depict inventory unless explicitly used in an identified demo listing.
