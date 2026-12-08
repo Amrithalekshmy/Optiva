@@ -2,7 +2,7 @@
 
 **Good frames deserve another look.**
 
-Optiva is a marketplace for pre-owned prescription eyewear. Phase 1 lets members publish photographed listings, browse and filter frames, save favourites, and contact sellers through private inquiries.
+Optiva is a marketplace for pre-owned prescription eyewear. Members can browse, list and save frames, contact sellers, compare reported lens powers with a private prescription, and digitize frame measurements.
 
 ## Run locally with Docker
 
@@ -22,7 +22,7 @@ Use the exact URL in `APP_ORIGIN`, including its port. If you change `WEB_PORT`,
 
 Use Node 24 LTS, Python 3.13, and PostgreSQL 17 or 18. Provision a database and a dedicated login. The account that bootstraps the schema needs permission to create it in the database.
 
-1. Inside `api`, install `requirements.txt` into a virtual environment.
+1. Inside `api`, install `requirements.txt` into a virtual environment. Install Tesseract 5 with English language data and put it on `PATH`. Set `TESSERACT_CMD` to its full executable path if needed. Docker includes this runtime.
 2. Set `DATABASE_URL` to the PostgreSQL connection string, `APP_ORIGIN` to `http://localhost:3000`, and `COOKIE_SECURE` to `false` for HTTP on localhost. Generate a key with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` and set `PRESCRIPTION_KEY`.
 3. Inside `api`, run `python -m uvicorn optiva.main:app --no-access-log`. In another terminal, inside `web`, run `npm ci` and `npm run dev`. The web server defaults to an API at `http://127.0.0.1:8000`. Set server-side `API_BASE_URL` to use a different internal API address.
 
@@ -30,14 +30,21 @@ For hosted PostgreSQL, including Supabase, use a direct or session-pooled connec
 
 ## Verify
 
-- Inside `api`, install `requirements-test.txt` and run `python -m pytest -q`. Set `OPTIVA_TEST_DATABASE_URL` to a disposable PostgreSQL database whose name ends in `_test` to enable integration tests. The tests clear marketplace data in this database.
+- Inside `api`, install `requirements-test.txt` and run `python -m pytest -q`. Set `OPTIVA_TEST_DATABASE_URL` to a disposable PostgreSQL database whose name ends in `_test` to enable integration tests. The tests clear marketplace data in this database. Keep Tesseract and English language data available to run the OCR tests.
 - Inside `web`, run `npm ci`, `npm run build`, and `npm run typecheck`.
 - To run browser tests, start the web and API against a disposable database. Inside `web`, run `npx playwright install chromium` and `npx playwright test`. Set `OPTIVA_WEB_TEST_URL` if the site uses a port other than 3000. The tests create synthetic registrations and listings.
 - The GitHub Actions workflow builds the application, runs the database and browser tests, and builds and smoke-tests the Compose stack.
 
-## Phase 1 boundaries
+## Use the Phase 2 tools
 
-Prices are in whole Indian rupees. Buyers and sellers can coordinate through Optiva inquiries. Checkout, payments, delivery, and exchanges are outside this release. Lens values are seller-reported. Ask an optician to verify the lenses and frame for your prescription and fit before use.
+- **My prescription** accepts JPEG, PNG, WebP and unlocked PDFs of up to three pages. Compare the suggested numbers with your current prescription, correct them, and confirm. The scan document is discarded. You can delete the saved values from your account.
+- **Compare with my prescription** prioritizes potential matches and frame-only listings among up to 120 recent listings. A potential match means the reported single-vision powers agree on paper. Your optician must verify the actual lenses, their alignment and fit before you reuse them.
+- **Measure this frame** in the selling form accepts a straight-on photo and an optional close-up of the numbers inside the arm. For unmarked frames, enter a ruler-measured lens width or type the measurements yourself. Review every value and keep the transparent cutout if it looks accurate.
+- **My comfortable pair** privately saves measurements for a pair you already wear.
+
+OCR works best with clear English tables labeled SPH, CYL, and AXIS. Handwriting, unlabeled columns and visually ambiguous values may need manual entry. Frame tracing works best with full rims on a plain, contrasting background. Estimates can vary with perspective and reflections. Frame categories and colours are broad suggestions.
+
+Prices use Indian rupees. Buyers and sellers can coordinate through inquiries. Checkout, shipping, exchanges, virtual try-on, and broken-frame discovery remain future work.
 
 See [Architecture](ARCHITECTURE.md) and the [Roadmap](ROADMAP.md) for deployment considerations and future work.
 
