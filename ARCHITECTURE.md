@@ -11,7 +11,10 @@ The Next.js App Router renders the storefront and account pages. Browser mutatio
 | `api/optiva/accounts.py` | Registration, session lifecycle and member profiles |
 | `api/optiva/market.py` | Listing lifecycle, sorting, filters and saved frames |
 | `api/optiva/inquiries.py` | Private buyer inquiries and seller replies |
-| `api/optiva/db.py` and `schema.sql` | Connection pooling and the initial PostgreSQL schema |
+| `api/optiva/db.py`, `schema.sql` and `migrations/` | Connection pooling, schema bootstrap, and versioned migrations |
+| `api/optiva/prescriptions.py`, `rx_scan.py`, `rx_store.py` | Private prescription scanning, explicit confirmation and encrypted storage |
+| `api/optiva/matching.py` and `recommendations.py` | Conservative power comparison and personalized discovery |
+| `api/optiva/frames.py`, `frame_vision.py` and `frame_store.py` | Calibrated frame measurements, transparent cutouts and ownership |
 
 A listing, its photos, and the initial consent choice commit in one transaction. Saved frames use a composite key so clients can safely retry a save or unsave. Catalog ordering has deterministic tie-breakers and pages at 12 items. Account pages currently load the member’s listings and saves in full and show up to 100 recent inquiries.
 
@@ -23,14 +26,28 @@ Lens type is public. Optional numeric lens powers are encrypted with Fernet usin
 
 Public listing photos are decoded, resized and re-encoded to strip metadata. Sellers should photograph only the frames and avoid paperwork, personal identifiers and lens values in public descriptions. Seller and buyer email addresses are kept out of public profiles. Listing and inquiry changes are authorized against the authenticated actor on the API.
 
+## Prescription intelligence
+
+FastAPI accepts a bounded binary upload after checking the session and origin. Pillow normalizes still images. PDFium renders up to three bounded pages, with native calls serialized because PDFium objects are not safe to use concurrently. Tesseract runs with a timeout and reads from standard input. The parser associates explicit eye labels and column coordinates with visible, in-range values. Ambiguous or conflicting values remain blank. The scanner returns candidate fields and review messages. Only a separate confirmation request writes the corrected values to the encrypted member record. The original document and raw OCR text are not retained.
+
+Matching uses the buyer’s confirmed values and seller powers explicitly shared with signed-in members. It transposes plus-cylinder notation for exact comparison. Unknown values and prism preclude a potential match. Equal multifocal powers still require fit information this comparison lacks. A potential match is a shortlist signal for professional verification. Recommendations scan at most 120 recent listings, return up to 12 and expose only listing metadata and a status.
+
+## Frame digitization
+
+Tesseract reads dimension marks from the arm close-up. OpenCV uses GrabCut and paired contour tests to isolate the silhouette and its two lens openings. An arm-marked or ruler-measured lens width scales pixel measurements to millimetres. Quality gates check sharpness, crop, contrast and lens symmetry. Estimated uncertainty reflects pixel resolution and left-right variation. It is a heuristic, not a calibrated error bound.
+
+The seller confirms or corrects the dimensions before publishing. Source photos for analysis are discarded after the request. Successful scans can create an owner-bound draft with provenance and an RGBA cutout. Drafts become inaccessible after two hours and expired records are purged on new successful scans. Publishing can consume a draft only once, in the listing transaction. Confirmed dimensions are public and the final cutout is accessible only to the seller. Private comfort measurements are owner-scoped and do not drive fit scoring in this phase.
+
+Upload routes impose byte and image limits and require a valid session before parsing. Resource-heavy jobs use a two-slot semaphore per API worker and per-account rate limits. Deploy with edge upload limits and adequate CPU and memory. Use a separate isolated worker and scheduled draft cleanup as traffic grows.
+
 ## PostgreSQL and production deployment
 
 Use a private `optiva` schema and restrict the database role to this application. The schema revokes access from `PUBLIC` and stays outside exposed Supabase Data API schemas. Do not add it to those schemas or grant browser roles access. Use the Supabase direct connection or session pooler for this persistent API service and configure TLS verification with the provider’s certificate. No browser needs a Supabase key.
 
-For local development, the API runs the initial schema under an advisory lock. In production, apply `schema.sql` in a transaction as a separate migration role, grant the runtime role schema usage and the necessary table operations, then set `AUTO_MIGRATE=false`. Add versioned migrations before subsequent schema changes. Keep FastAPI private, terminate HTTPS at the edge, set `APP_ORIGIN` to the canonical HTTPS URL, and keep `COOKIE_SECURE=true`. Avoid logging request bodies, cookies, and authorized prescription responses. Back up and test restore of PostgreSQL and the encryption key. Key rotation currently requires re-encrypting records in a controlled migration.
+For local development, the API bootstraps the schema and applies pending files from `api/optiva/migrations` under an advisory lock. The database records applied migrations in `optiva.schema_migrations`. In production, run the same migration function as a separate migration role before starting the API, grant the runtime role schema usage and necessary table operations, then set `AUTO_MIGRATE=false`. Run the upgrade against a backup or staging database first. Keep FastAPI private, terminate HTTPS at the edge, set `APP_ORIGIN` to the canonical HTTPS URL, and keep `COOKIE_SECURE=true`. Avoid logging request bodies, cookies, and authorized prescription responses. Back up and test restore of PostgreSQL and the encryption key. Key rotation currently requires re-encrypting records in a controlled migration.
 
-Before a public launch, add verified email and account recovery, reporting and moderation, and operational retention and deletion policies. Image bytes live in PostgreSQL in Phase 1 so writes are atomic and deployments have a single durable store.
+Before a public launch, add verified email and account recovery, reporting and moderation, and operational retention and deletion policies. Normalized listing photos and confirmed frame cutouts live in PostgreSQL so their writes are atomic with listing creation.
 
 ## Future integrations
 
-Use listing UUIDs as the boundary between the marketplace and future services. Image analysis and optical verification can write versioned observations linked to listings once those phases are approved. Matching can consume opt-in feature records and post suggestions without changing account authentication or listing ownership. Long-running analysis and graph computation belong in separate workers. Lens values should remain behind explicit, purpose-specific consent on each future data path.
+Use listing UUIDs as the boundary between the marketplace and future services. Fit and optical verification services can consume confirmed frame dimensions and write versioned observations linked to listings. Future recommendation services can consume opt-in features without changing account authentication or listing ownership. Long-running analysis and graph computation belong in separate workers. Lens values should remain behind explicit, purpose-specific consent on each future data path.
