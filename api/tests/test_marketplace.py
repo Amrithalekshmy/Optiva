@@ -1,4 +1,5 @@
 import os
+import json
 from io import BytesIO
 from uuid import uuid4
 
@@ -43,7 +44,6 @@ def publish(client, title, price, shared):
         "prescription": {"right": {"sphere": -1.5}, "left": {"sphere": -1.75}},
         "share_prescription": shared,
     }
-    import json
     picture = BytesIO()
     Image.new("RGB", (24, 16), "beige").save(picture, format="WEBP")
     response = client.post("/listings", data={"payload": json.dumps(data)}, files={"photos": ("frames.webp", picture.getvalue(), "image/webp")})
@@ -106,3 +106,92 @@ def test_auth_rejects_cross_origin_requests_and_has_generic_login_error(api):
         assert result.status_code == 401
         assert result.json()["detail"] == "Email or password is incorrect."
     assert api.post("/account/login", json=data).status_code == 429
+
+def test_phase_one_rejects_postgres_incompatible_text(api):
+    register(api, "Buyer")
+    assert api.get("/listings?q=%00").status_code == 422
+    assert api.put("/account", json={"display_name": "Buyer", "city": "Kochi\0", "bio": ""}).status_code == 422
+
+def test_private_prescription_and_marketplace_recommendations(api):
+    seller, _ = register(api, "Seller")
+    base = {
+        "title": "Amber reading glasses", "brand": "Studio", "description": "A complete listing for comparison.",
+        "price": 1200, "condition": "Good", "shape": "Round", "lens_type": "Single vision",
+        "prescription": {"right": {"sphere": -1.5, "cylinder": 0}, "left": {"sphere": -1.75, "cylinder": 0},
+                         "has_prism": False},
+        "share_prescription": True,
+    }
+    picture = BytesIO()
+    Image.new("RGB", (24, 16), "beige").save(picture, format="PNG")
+    def add_listing(payload):
+        response = api.post("/listings", data={"payload": json.dumps(payload)},
+                            files={"photos": ("frames.png", picture.getvalue(), "image/png")})
+        assert response.status_code == 201, response.text
+        return response.json()["id"]
+
+    potential = add_listing(base)
+    hidden = add_listing({**base, "share_prescription": False})
+    different = add_listing({**base, "prescription": {**base["prescription"], "right": {"sphere": -1, "cylinder": 0}}})
+    frame_only = add_listing({**base, "prescription": None, "lens_type": "Frame only"})
+    api.post("/account/logout")
+    assert api.get("/account/prescription").status_code == 401
+    assert api.post("/account/prescription/scan", content=b"x").status_code == 401
+    buyer, _ = register(api, "Buyer")
+    assert not api.get("/recommendations").json()["has_prescription"]
+    rx = {**base["prescription"], "lens_type": "Single vision", "confirmed": True}
+    assert api.put("/account/prescription", json={**rx, "confirmed": False}).status_code == 422
+    assert api.put("/account/prescription", json=rx).status_code == 200
+    with app.state.pool.connection() as conn:
+        row = conn.execute("SELECT encrypted FROM member_prescriptions WHERE member_id=%s", (buyer,)).fetchone()
+        assert b"sphere" not in bytes(row["encrypted"])
+        assert conn.execute("SELECT 1 FROM member_prescriptions WHERE member_id=%s", (seller,)).fetchone() is None
+    assert api.get("/account/prescription").json()["prescription"]["right"]["sphere"] == -1.5
+    assert "prescription" not in api.get(f"/members/{buyer}").json()
+    recs = api.get("/recommendations").json()["items"]
+    assert [(item["id"], item["compatibility"]) for item in recs] == [
+        (potential, "potential"), (frame_only, "new_lenses"), (hidden, "unknown"), (different, "incompatible"),
+    ]
+    assert all("prescription" not in item and "matching_rx" not in item for item in recs)
+    assert api.get(f"/listings/{potential}/compatibility").json()["compatibility"] == "potential"
+    assert api.delete("/account/prescription").status_code == 204
+    assert api.get("/account/prescription").json()["prescription"] is None
+
+def test_frame_drafts_are_consumed_only_by_their_seller(api):
+    from test_frame_vision import synthetic_frame
+
+    _, seller_email = register(api, "Seller")
+    picture = BytesIO()
+    synthetic_frame().save(picture, format="PNG")
+    upload = ("frames.png", picture.getvalue(), "image/png")
+    response = api.post("/frames/digitize", data={"reference_lens_mm": 50}, files={"front": upload})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    draft = f'/frames/drafts/{result["scan_id"]}/asset'
+    assert result["measurements"]["frame_width"]["source"] == "photo_estimate"
+    assert api.get(draft).headers["content-type"] == "image/png"
+    payload = {
+        "title": "Measured frame", "brand": "Studio", "description": "A measured frame with a transparent cutout.",
+        "price": 1200, "condition": "Good", "shape": "Round", "lens_type": "Frame only",
+        "frame": {"scan_id": result["scan_id"], "lens_width": 50, "lens_height": 35,
+                  "frame_width": result["measurements"]["frame_width"]["value"]},
+    }
+    api.post("/account/logout")
+    register(api, "Other buyer")
+    assert api.get(draft).status_code == 404
+    assert api.post("/listings", data={"payload": json.dumps(payload)}, files={"photos": upload}).status_code == 422
+    assert not api.get("/account/listings").json()
+    assert api.put("/account/comfortable-frame", json={"lens_width": 47}).status_code == 200
+    assert api.get("/account/comfortable-frame").json()["frame"]["lens_width"] == 47
+    assert api.post("/account/login", json={"email": seller_email, "password": PASSWORD}).status_code == 200
+    assert api.get("/account/comfortable-frame").json()["frame"] is None
+    listing = api.post("/listings", data={"payload": json.dumps(payload)}, files={"photos": upload})
+    assert listing.status_code == 201, listing.text
+    url = f'/listings/{listing.json()["id"]}'
+    assert api.get(draft).status_code == 404
+    assert api.get(url + "/frame-asset").headers["content-type"] == "image/png"
+    api.post("/account/logout")
+    detail = api.get(url).json()
+    assert detail["frame"]["dimensions"]["frame_width"]["source"] == "photo_estimate"
+    assert detail["frame"]["dimensions"]["lens_height"]["source"] == "manual"
+    assert not detail["has_frame_asset"]
+    assert api.get(url + "/frame-asset").status_code == 401
