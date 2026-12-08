@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from pydantic import ValidationError
 from psycopg import sql
 
+from .frame_models import FrameDetails
+from .frame_store import get_listing_frame, save_listing_frame
 from .images import MAX_PHOTO_BYTES, normalize_photo
 from .models import Condition, LensType, ListingInput, Prescription, Shape, Sort
 from .security import require_user, session_user, throttle
@@ -50,8 +52,11 @@ def detail(listing_id: UUID, request: Request, user=Depends(session_user)):
         item = conn.execute("SELECT " + CARD + """,l.description,l.prescription,l.share_prescription,
             EXISTS(SELECT 1 FROM saved s WHERE s.member_id=%s AND s.listing_id=l.id) AS saved"""
             + FROM + " WHERE l.id=%s AND (l.active OR l.seller_id=%s)", (viewer, listing_id, viewer)).fetchone()
+        frame = get_listing_frame(conn, listing_id) if item else None
     if item is None:
         raise HTTPException(404, "Listing not found.")
+    item["frame"] = frame["measurements"] if frame else None
+    item["has_frame_asset"] = bool(frame and frame["has_asset"] and viewer == item["seller_id"])
     encrypted = item.pop("prescription")
     shared = item.pop("share_prescription")
     owner = viewer == item["seller_id"]
@@ -72,13 +77,16 @@ def photo(listing_id: UUID, position: int, request: Request, user=Depends(sessio
         raise HTTPException(404, "Photo not found.")
     return Response(bytes(row["jpeg"]), media_type="image/jpeg")
 
+class PublishListing(ListingInput):
+    frame: FrameDetails | None = None
+
 @router.post("/listings", status_code=201)
 def publish(request: Request, payload: Annotated[str, Form(max_length=5000)],
             photos: Annotated[list[UploadFile], File()], user=Depends(require_user)):
     if not 1 <= len(photos) <= 4:
         raise HTTPException(422, "Add between one and four photographs.")
     try:
-        data = ListingInput.model_validate_json(payload)
+        data = PublishListing.model_validate_json(payload)
     except ValidationError:
         raise HTTPException(422, "Check the listing fields and supported prescription values.") from None
     if data.prescription and data.lens_type not in ("Single vision", "Progressive", "Bifocal"):
@@ -101,6 +109,8 @@ def publish(request: Request, payload: Annotated[str, Form(max_length=5000)],
         with conn.cursor() as cursor:
             cursor.executemany("INSERT INTO photos VALUES (%s,%s,%s)",
                                [(listing_id, index, image) for index, image in enumerate(images)])
+        if data.frame:
+            save_listing_frame(conn, listing_id, user["id"], data.frame)
     return {"id": listing_id}
 
 @router.delete("/listings/{listing_id}", status_code=204)
