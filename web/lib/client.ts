@@ -1,10 +1,10 @@
 import { ApiError } from "./types";
 
 export async function callApi<T = void>(path: string, method: string, data?: unknown): Promise<T> {
-  const form = data instanceof FormData;
+  const upload = data instanceof FormData || data instanceof Blob;
   const response = await fetch("/api" + path, {
-    method, headers: form || data === undefined ? undefined : { "Content-Type": "application/json" },
-    body: form ? data : data === undefined ? undefined : JSON.stringify(data),
+    method, headers: upload || data === undefined ? undefined : { "Content-Type": "application/json" },
+    body: upload ? data : data === undefined ? undefined : JSON.stringify(data),
   }).catch(() => { throw new ApiError(503, "Connection lost. Please try again."); });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);

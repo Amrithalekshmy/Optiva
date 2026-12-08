@@ -13,7 +13,12 @@ async function proxy(request: Request, context: Context) {
     if (value) headers.set(name, value);
   }
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const maxBody = path.join("/") === "listings" ? 21 * 1024 * 1024 : 16 * 1024;
+  const limits: Record<string, number> = {
+    listings: 21 * 1024 * 1024,
+    "account/prescription/scan": 5 * 1024 * 1024,
+    "frames/digitize": 11 * 1024 * 1024,
+  };
+  const maxBody = limits[path.join("/")] ?? 16 * 1024;
   if (hasBody && Number(headers.get("content-length")) > maxBody) {
     return Response.json({ detail: "Upload is too large." }, { status: 413 });
   }
