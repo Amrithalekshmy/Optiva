@@ -25,9 +25,37 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   await page.getByLabel("Asking price").fill("1450");
   await page.getByLabel("Description").fill("Lightly worn frames with their original case.");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.locator('input[type="file"]').setInputFiles("public/images/hero.webp");
+  await page.locator('input[name="photos"]').setInputFiles("public/images/hero.webp");
   await page.getByText("Measure this frame (optional)").click();
-  await page.getByLabel("Lens width (mm)", { exact: true }).fill("51");
+  const front = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 800; canvas.height = 420;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "white";
+    context.fillRect(0, 0, 800, 420);
+    const rim = (x: number, y: number, w: number, h: number, radius: number, color: string) => {
+      context.beginPath();
+      context.roundRect(x, y, w, h, radius);
+      context.fillStyle = color;
+      context.fill();
+    };
+    rim(100, 105, 264, 201, 55, "#49382d");
+    rim(437, 105, 264, 201, 55, "#49382d");
+    context.fillRect(345, 155, 110, 18);
+    rim(114, 120, 236, 170, 45, "white");
+    rim(451, 120, 236, 170, 45, "white");
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Front photo").setInputFiles({
+    name: "synthetic-frame.png", mimeType: "image/png", buffer: Buffer.from(front, "base64"),
+  });
+  await page.getByLabel("Ruler-measured lens width").fill("51");
+  await page.getByRole("button", { name: "Analyze photos" }).click();
+  const cutout = page.getByAltText("Transparent frame cutout");
+  await expect(cutout).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => cutout.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByLabel("Lens width (mm)", { exact: true })).toHaveValue("51");
+  await page.getByLabel("Lens height (mm)").fill("38");
   await page.getByLabel("I reviewed these measurements and want to include them").check();
   await page.getByLabel("Lens type").selectOption("Single vision");
   await page.getByLabel("Add lens prescription values").check();
@@ -41,6 +69,8 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   await expect(page.getByRole("cell", { name: "-1.25" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Frame measurements" })).toBeVisible();
   await expect(page.getByText("51 mm")).toBeVisible();
+  await expect(page.getByText("38 mm")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download your transparent cutout" })).toBeVisible();
   const listingUrl = page.url();
 
   const buyerContext = await browser.newContext({ baseURL: new URL(listingUrl).origin, viewport: page.viewportSize() ?? undefined });
@@ -111,6 +141,8 @@ test("a buyer scans and confirms a private prescription and saves a comfortable 
   await expect(right.getByLabel("Sphere")).toHaveValue("-1.5");
   await expect(left.getByLabel("Axis")).toHaveValue("");
   await right.getByLabel("Sphere").fill("-1.75");
+  // OCR may leave a low-confidence axis blank. Check it against the synthetic original.
+  await right.getByLabel("Axis").fill("90");
   await page.getByLabel("Lens type").selectOption("Single vision");
   await page.getByLabel("Does either eye need prism?").selectOption("false");
   await page.getByLabel("I checked these values against my current prescription.").check();
