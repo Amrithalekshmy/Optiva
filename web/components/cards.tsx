@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Glasses, MapPin } from "lucide-react";
+import { matchLabels, type Compatibility } from "@/lib/intelligence";
 import { Listing, photoUrl, priceText } from "@/lib/types";
 
-export function Cards({ items }: { items: Listing[] }) {
+export function Cards({ items }: { items: (Listing & { compatibility?: Compatibility })[] }) {
   return <div className="listing-grid">
     {items.map((item) => <article className="listing-card" key={item.id}>
       <Link href={"/listing/" + item.id}>
@@ -16,6 +17,7 @@ export function Cards({ items }: { items: Listing[] }) {
           <span className="eyebrow">{item.brand}</span>
           <div className="card-title"><h3>{item.title}</h3><strong>{priceText(item.price)}</strong></div>
           <p>{item.shape} · {item.lens_type}</p>
+          {item.compatibility && <span className={"match-pill match-" + item.compatibility}>{matchLabels[item.compatibility][0]}</span>}
           {item.city && <span className="location"><MapPin size={13} />{item.city}</span>}
         </div>
       </Link>
