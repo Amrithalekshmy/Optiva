@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Glasses, MapPin } from "lucide-react";
 import { Gallery, ListingActions } from "@/components/listing-actions";
+import { VirtualPreview } from "@/components/virtual-preview";
+import { TryOnConsent } from "@/components/try-on-consent";
+import type { CutoutGeometry } from "@/lib/try-on";
 import { FitComparison } from "@/components/fit-comparison";
 import type { ComfortableFrame } from "@/lib/intelligence";
 import { FrameSpecifications } from "@/components/frame-specifications";
@@ -15,7 +18,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [listing, viewer] = await Promise.all([
-    fromApi<Detail & {frame: FrameDetails | null; has_frame_asset: boolean}>("/listings/" + id, true).catch((error) => {
+    fromApi<Detail & {frame: FrameDetails | null; has_frame_asset: boolean; try_on_ready: boolean; try_on_geometry: CutoutGeometry | null; can_manage_try_on: boolean }>("/listings/" + id, true).catch((error) => {
       if (error instanceof ApiError && [404, 422].includes(error.status)) notFound();
       throw error;
     }),
@@ -64,6 +67,14 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       : <p>Lens powers are unavailable.</p>}
       <p className="lens-note">Lens values are seller-reported. Have an optician verify your prescription, the lenses and the fit before reusing the existing lenses.</p>
     </section>
+    {(item.try_on_ready || item.can_manage_try_on) && <section className="panel lens-panel">
+      <h2>Virtual try-on</h2>
+      {item.try_on_ready && <p>Get a sense of the style. Check frame measurements separately for fit.</p>}
+      {item.try_on_geometry && <details className="scan-box"><summary>Try these frames on a photo</summary>
+        <VirtualPreview id={id} geometry={item.try_on_geometry} /></details>}
+      {item.try_on_ready && !viewer && <Link className="text-link" href={signIn("/listing/" + id)}>Sign in for virtual try-on</Link>}
+      {item.can_manage_try_on && <TryOnConsent id={id} enabled={item.try_on_ready} />}
+    </section>}
     {hasMeasurements && item.frame && <FitComparison id={id} signedIn={Boolean(viewer)} reference={fit?.frame ?? null} listing={item.frame.dimensions} />}
     {item.frame && <FrameSpecifications frame={item.frame} assetUrl={item.has_frame_asset ? "/api/listings/" + id + "/frame-asset" : undefined} />}
   </section>;
