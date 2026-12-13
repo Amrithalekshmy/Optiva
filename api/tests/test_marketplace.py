@@ -195,3 +195,21 @@ def test_frame_drafts_are_consumed_only_by_their_seller(api):
     assert detail["frame"]["dimensions"]["lens_height"]["source"] == "manual"
     assert not detail["has_frame_asset"]
     assert api.get(url + "/frame-asset").status_code == 401
+    assert api.get(url + "/try-on-asset").status_code == 401
+
+    buyer_email = register(api, "Preview buyer")[1]
+    assert api.get(url + "/try-on-asset").status_code == 404
+    assert api.put(url + "/try-on", json={"enabled": True}).status_code == 404
+    assert api.post("/account/login", json={"email": seller_email, "password": PASSWORD}).status_code == 200
+    assert api.put(url + "/try-on", json={"enabled": True}).status_code == 204
+    assert api.post("/account/login", json={"email": buyer_email, "password": PASSWORD}).status_code == 200
+    geometry = api.get(url).json()["try_on_geometry"]
+    assert 0 < geometry["eyes"][0][0] < geometry["eyes"][1][0] < geometry["width"]
+    assert api.get(url + "/try-on-asset").headers["cache-control"] == "private, no-store"
+    assert api.get(url + "/frame-asset").status_code == 404
+    assert api.post("/account/login", json={"email": seller_email, "password": PASSWORD}).status_code == 200
+    assert api.put(url + "/try-on", json={"enabled": False}).status_code == 204
+    assert api.get(url + "/try-on-asset").status_code == 404
+    assert api.put(url + "/try-on", json={"enabled": True}).status_code == 204
+    assert api.delete(url).status_code == 204
+    assert api.get(url + "/try-on-asset").status_code == 404

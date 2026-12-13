@@ -13,6 +13,7 @@ async function register(page: Page, name: string) {
 }
 
 test("a seller publishes a listing and a buyer can find, save and ask about it", async ({ page, browser }) => {
+  test.setTimeout(65_000);
   const title = "Amber frames " + randomUUID().slice(0, 8);
   await register(page, "Frame Seller");
   await page.getByLabel("City").fill("Kochi");
@@ -49,6 +50,8 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   await page.getByLabel("Front photo").setInputFiles({
     name: "synthetic-frame.png", mimeType: "image/png", buffer: Buffer.from(front, "base64"),
   });
+  await page.getByText("Check framing or crop the photo").click();
+  await page.getByLabel("Left crop").press("ArrowRight");
   await page.getByLabel("Ruler-measured lens width").fill("51");
   await page.getByRole("button", { name: "Analyze photos" }).click();
   const cutout = page.getByAltText("Transparent frame cutout");
@@ -56,6 +59,7 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   await expect.poll(() => cutout.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByLabel("Lens width (mm)", { exact: true })).toHaveValue("51");
   await page.getByLabel("Lens height (mm)").fill("38");
+  await page.getByLabel("Let signed-in shoppers use this cutout for virtual try-on").check();
   await page.getByLabel("I reviewed these measurements and want to include them").check();
   await page.getByLabel("Lens type").selectOption("Single vision");
   await page.getByLabel("Add lens prescription values").check();
@@ -80,11 +84,33 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
     await expect(buyer.getByText("Sign in to view the seller’s lens values")).toBeVisible();
     await expect(buyer.getByRole("cell", { name: "-1.25" })).toHaveCount(0);
     await register(buyer, "Frame Buyer");
+    await buyer.goto("/account/comfortable-frame");
+    await buyer.getByLabel("Lens width").fill("48");
+    await buyer.getByRole("button", { name: "Save measurements" }).click();
+    await expect(buyer.getByText("Measurements saved privately.")).toBeVisible();
     await buyer.goto("/");
     await buyer.getByRole("searchbox", { name: "Search frames" }).fill(title);
     await buyer.getByRole("button", { name: "Search" }).click();
     await buyer.getByRole("link").filter({ has: buyer.getByRole("heading", { name: title }) }).click();
     await expect(buyer.getByRole("cell", { name: "-1.25" })).toBeVisible();
+    await expect(buyer.getByRole("cell", { name: "3 mm wider" })).toBeVisible();
+    await buyer.getByText("Try these frames on a photo").click();
+    const writes: string[] = [];
+    buyer.on("request", (request) => {
+      if (["POST", "PUT", "PATCH"].includes(request.method())) writes.push(request.url());
+    });
+    await buyer.getByLabel("Try-on photo").setInputFiles({
+      name: "synthetic-portrait.png", mimeType: "image/png", buffer: Buffer.from(front, "base64"),
+    });
+    await expect(buyer.getByAltText("Your private try-on photo")).toHaveAttribute("src", /^blob:/);
+    const overlay = buyer.locator(".preview-stage svg image");
+    const initialTransform = await overlay.getAttribute("transform");
+    await buyer.getByText("Fine-tune eye positions").click();
+    await buyer.getByRole("group", { name: "Left side of photo" }).getByLabel("Vertical position").press("ArrowRight");
+    await expect(overlay).not.toHaveAttribute("transform", initialTransform!);
+    await buyer.getByRole("button", { name: "Remove photo" }).click();
+    await expect(buyer.getByAltText("Your private try-on photo")).toHaveCount(0);
+    expect(writes).toEqual([]);
     await buyer.getByRole("button", { name: "Save frame" }).click();
     await expect(buyer.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
     await buyer.getByLabel("Ask the seller").fill("Is the original case included?");
