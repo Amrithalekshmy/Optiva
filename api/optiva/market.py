@@ -57,6 +57,9 @@ def detail(listing_id: UUID, request: Request, user=Depends(session_user)):
         raise HTTPException(404, "Listing not found.")
     item["frame"] = frame["measurements"] if frame else None
     item["has_frame_asset"] = bool(frame and frame["has_asset"] and viewer == item["seller_id"])
+    item["try_on_ready"] = bool(frame and frame["try_on_enabled"] and item["active"])
+    item["try_on_geometry"] = frame["try_on_geometry"] if viewer and item["try_on_ready"] else None
+    item["can_manage_try_on"] = bool(item["has_frame_asset"] and frame["try_on_geometry"] and item["active"])
     encrypted = item.pop("prescription")
     shared = item.pop("share_prescription")
     owner = viewer == item["seller_id"]

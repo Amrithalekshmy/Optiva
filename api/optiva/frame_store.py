@@ -43,5 +43,5 @@ def save_listing_frame(conn, listing_id, member_id, data: FrameDetails):
              Jsonb(geometry) if geometry else None, data.share_try_on))
 
 def get_listing_frame(conn, listing_id):
-    return conn.execute("""SELECT measurements, (asset IS NOT NULL) AS has_asset
+    return conn.execute("""SELECT measurements, (asset IS NOT NULL) AS has_asset, try_on_geometry, try_on_enabled
         FROM listing_frames WHERE listing_id=%s""", (listing_id,)).fetchone()

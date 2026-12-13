@@ -17,6 +17,7 @@ from .frames import router as frames
 from .prescriptions import router as prescriptions
 from .recommendations import router as recommendations
 from .security import session_user
+from .try_on import router as try_on
 
 UPLOAD_LIMITS = {
     "/listings": 21 * 1024 * 1024,
@@ -45,6 +46,7 @@ app.include_router(inquiries)
 app.include_router(frames)
 app.include_router(prescriptions)
 app.include_router(recommendations)
+app.include_router(try_on)
 
 @app.middleware("http")
 async def protect_requests(request: Request, call_next):
