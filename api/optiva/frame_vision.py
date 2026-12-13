@@ -120,6 +120,11 @@ def analyze_front(image: Image.Image) -> tuple[FrameVision | None, list[str]]:
     return FrameVision(outer, (lenses[0][1], lenses[1][1]), (width, height),
                        shape, frame_colour(rgb[alpha == 255]), output.getvalue()), []
 
+def preview_geometry(vision: FrameVision):
+    x, y, width, height = vision.outline
+    eyes = [[lx + lw / 2 - x, ly + lh / 2 - y] for lx, ly, lw, lh in vision.lenses]
+    return {"width": width, "height": height, "eyes": eyes}
+
 def estimate_dimensions(vision: FrameVision, lens_width: float):
     left, right = vision.lenses
     pixels_per_mm = ((left[2] + right[2]) / 2) / lens_width
