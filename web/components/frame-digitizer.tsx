@@ -20,11 +20,12 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
   const [colour, setColour] = useState("");
   const [include, setInclude] = useState(false);
   const [keepAsset, setKeepAsset] = useState(true);
+  const [shareTryOn, setShareTryOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  function publishDraft(draft: Measurements, color: string, accepted: boolean, attach: boolean, result = scan) {
-    onChange(accepted ? { ...draft, colour: color.trim() || null, scan_id: result?.scan_id ?? null, keep_asset: attach } : null);
+  function publishDraft(draft: Measurements, color: string, accepted: boolean, attach: boolean, share = shareTryOn) {
+    onChange(accepted ? { ...draft, colour: color.trim() || null, scan_id: scan?.scan_id ?? null, keep_asset: attach, share_try_on: attach && Boolean(scan?.has_asset) && share } : null);
   }
   function update(field: Dimension, value: number | null) {
     const next = { ...values, [field]: value };
@@ -46,6 +47,7 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
   function invalidate() {
     setValues(clearSuggested);
     setScan(undefined);
+    setShareTryOn(false);
     setInclude(false);
     setError("");
     onChange(null);
@@ -79,6 +81,7 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
       setColour(result.colour ?? colour);
       setInclude(false);
       setKeepAsset(true);
+      setShareTryOn(false);
       onChange(null);
     } catch (failure) {
       setError(errorText(failure));
@@ -116,8 +119,13 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
       <label>Frame colour<input maxLength={32} value={colour}
         onChange={(event) => { setColour(event.target.value); publishDraft(values, event.target.value, include, keepAsset); }} /></label>
       {scan?.has_asset && <label className="check"><input type="checkbox" checked={keepAsset} onChange={(event) => {
-        setKeepAsset(event.target.checked); publishDraft(values, colour, include, event.target.checked);
+        setKeepAsset(event.target.checked); setShareTryOn(false);
+        publishDraft(values, colour, include, event.target.checked, false);
       }} /> Keep the cutout in my listing record</label>}
+      {scan?.has_asset && keepAsset && <label className="check"><input type="checkbox" checked={shareTryOn} onChange={(event) => {
+        setShareTryOn(event.target.checked);
+        publishDraft(values, colour, include, keepAsset, event.target.checked);
+      }} /> Let signed-in shoppers use this cutout for virtual try-on</label>}
       <label className="check"><input type="checkbox" checked={include} disabled={busy} onChange={(event) => {
         setInclude(event.target.checked); publishDraft(values, colour, event.target.checked, keepAsset);
       }} /> I reviewed these measurements and want to include them</label>

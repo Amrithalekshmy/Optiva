@@ -29,7 +29,7 @@ export type Measurement = { value: number; source: "manual" | "arm_marking" | "p
 export type RecordedMeasurements = Partial<Record<Dimension, Measurement>>;
 export type FrameDetails = { dimensions: RecordedMeasurements; colour: string | null };
 export type ComfortableFrame = Measurements & { label: string };
-export type FrameInput = Measurements & { colour: string | null; scan_id: string | null; keep_asset: boolean };
+export type FrameInput = Measurements & { colour: string | null; scan_id: string | null; keep_asset: boolean; share_try_on: boolean };
 export type Box = [number, number, number, number];
 export type FrameScan = {
   measurements: RecordedMeasurements; warnings: string[]; scan_id: string | null; has_asset: boolean;

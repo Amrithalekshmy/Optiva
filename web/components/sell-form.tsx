@@ -125,6 +125,7 @@ export function SellForm() {
         <h3>{review.title}</h3><p>{review.brand} · {review.condition} · {priceText(review.price)}</p>
         <p>{files.length} {files.length === 1 ? "photo" : "photos"} · {lens}</p>
         {frame && <p>Reviewed frame measurements will be included.</p>}
+        {frame?.share_try_on && <p>Signed-in shoppers will be able to use the cutout for virtual try-on.</p>}
         {hasPrescription && <p>{review.share ? "Lens powers will be shown to signed-in members." : "Lens powers will be visible only to you."}</p>}
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
