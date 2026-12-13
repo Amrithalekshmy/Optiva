@@ -8,7 +8,7 @@ from .arm_scan import scan_marking
 from .document_images import MAX_UPLOAD, read_image
 from .frame_models import ComfortableFrame
 from .frame_store import save_scan
-from .frame_vision import analyze_front, estimate_dimensions
+from .frame_vision import analyze_front, estimate_dimensions, preview_geometry
 from .ocr import scan_slots
 from .security import require_user, throttle
 
@@ -61,7 +61,8 @@ def digitize(request: Request, front: Annotated[UploadFile, File()],
                           overlay={"image_size": vision.image_size, "outline": vision.outline, "lenses": vision.lenses})
         if vision or marked:
             with pool.connection() as conn:
-                result["scan_id"] = save_scan(conn, user["id"], vision.asset if vision else None, measurements)
+                result["scan_id"] = save_scan(conn, user["id"], vision.asset if vision else None, measurements,
+                                              preview_geometry(vision) if vision else None)
         return result
     finally:
         scan_slots.release()

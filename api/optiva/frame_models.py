@@ -15,6 +15,7 @@ class FrameDetails(FrameDimensions):
     colour: str | None = Field(default=None, max_length=32)
     scan_id: UUID | None = None
     keep_asset: bool = True
+    share_try_on: bool = False
 
 class ComfortableFrame(FrameDimensions):
     label: str = Field(default="My comfortable pair", min_length=1, max_length=60)
