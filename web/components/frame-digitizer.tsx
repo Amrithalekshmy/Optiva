@@ -4,11 +4,15 @@ import { useState } from "react";
 import { ScanLine } from "lucide-react";
 import { callApi, errorText } from "@/lib/client";
 import { dimensions, type Dimension, type FrameInput, type FrameScan, type Measurements } from "@/lib/intelligence";
+import { cropFrame, fullPhoto, type Crop } from "@/lib/frame-crop";
+import { FrontCapture } from "./front-capture";
 import { FrameFields } from "./frame-fields";
 import { FrameOverlay } from "./frame-overlay";
 
 export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameInput | null) => void; onShape: (shape: string) => void }) {
   const [front, setFront] = useState<File>();
+  const [crop, setCrop] = useState<Crop>(fullPhoto);
+  const [scannedFront, setScannedFront] = useState<File>();
   const [arm, setArm] = useState<File>();
   const [reference, setReference] = useState("");
   const [scan, setScan] = useState<FrameScan>();
@@ -58,13 +62,15 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
       return;
     }
     const form = new FormData();
-    form.set("front", front);
     if (arm) form.set("arm", arm);
     if (reference) form.set("reference_lens_mm", reference);
     setBusy(true);
     try {
+      const prepared = await cropFrame(front, crop);
+      form.set("front", prepared);
       const result = await callApi<FrameScan>("/frames/digitize", "POST", form);
       setScan(result);
+      setScannedFront(prepared);
       const next = clearSuggested(values);
       for (const [key] of dimensions) {
         if (result.measurements[key]) next[key] = result.measurements[key].value;
@@ -86,10 +92,11 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
       <p>Take a straight-on photo on a plain, contrasting background with space around the rims. Fold the arms back and avoid reflections.</p>
       <div className="two">
         <label>Front photo<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
-          onChange={(event) => { setFront(event.target.files?.[0]); invalidate(); }} /></label>
+          onChange={(event) => { setFront(event.target.files?.[0]); setCrop(fullPhoto); invalidate(); }} /></label>
         <label>Frame-arm markings photo<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
           onChange={(event) => { setArm(event.target.files?.[0]); invalidate(); }} /></label>
       </div>
+      {front && <FrontCapture file={front} crop={crop} disabled={busy} onCrop={(value) => { setCrop(value); invalidate(); }} />}
       <label>Ruler-measured lens width (optional)
         <input inputMode="decimal" value={reference} disabled={busy} onChange={(event) => { setReference(event.target.value); invalidate(); }} />
         <small>For an unmarked frame, measure straight across one lens at its widest point and enter the width in mm.</small>
@@ -99,7 +106,7 @@ export function FrameDigitizer({ onChange, onShape }: { onChange: (frame: FrameI
       </button>
       {error && <p className="error" role="alert">{error}</p>}
       {scan && <div className="form-stack" role="status">
-        {front && <FrameOverlay file={front} scan={scan} />}
+        {scannedFront && <FrameOverlay file={scannedFront} scan={scan} />}
         {scan.warnings.length > 0 && <ul className="scan-feedback">{scan.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
         {scan.shape && scan.shape !== "Other" && <button type="button" className="button outline" onClick={() => onShape(scan.shape!)}>
           Use suggested shape: {scan.shape}</button>}
