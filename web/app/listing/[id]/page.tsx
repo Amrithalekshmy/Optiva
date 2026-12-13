@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Glasses, MapPin } from "lucide-react";
 import { Gallery, ListingActions } from "@/components/listing-actions";
+import { FitComparison } from "@/components/fit-comparison";
+import type { ComfortableFrame } from "@/lib/intelligence";
 import { FrameSpecifications } from "@/components/frame-specifications";
 import { matchLabels, type Compatibility, type FrameDetails } from "@/lib/intelligence";
 import { fromApi } from "@/lib/backend";
@@ -24,6 +26,11 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   ]);
 
   const item = listing;
+  const hasMeasurements = item.active && item.frame && Object.keys(item.frame.dimensions).length > 0;
+  const fit = viewer && hasMeasurements
+    ? await fromApi<{ frame: ComfortableFrame | null }>("/account/comfortable-frame", true)
+        .catch((error) => { if (error instanceof ApiError && error.status === 401) return null; throw error; })
+    : null;
   const comparison = viewer && !item.is_owner
     ? await fromApi<{ has_prescription: boolean; compatibility: Compatibility }>("/listings/" + id + "/compatibility", true)
         .catch((error) => { if (error instanceof ApiError && [401, 404, 503].includes(error.status)) return null; throw error; })
@@ -57,6 +64,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       : <p>Lens powers are unavailable.</p>}
       <p className="lens-note">Lens values are seller-reported. Have an optician verify your prescription, the lenses and the fit before reusing the existing lenses.</p>
     </section>
+    {hasMeasurements && item.frame && <FitComparison id={id} signedIn={Boolean(viewer)} reference={fit?.frame ?? null} listing={item.frame.dimensions} />}
     {item.frame && <FrameSpecifications frame={item.frame} assetUrl={item.has_frame_asset ? "/api/listings/" + id + "/frame-asset" : undefined} />}
   </section>;
 }
