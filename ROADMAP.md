@@ -16,9 +16,9 @@
 
 ## Phase 3 — Fit and virtual try-on
 
-- Learn fit preferences from measurements of a member’s comfortable glasses.
-- Build virtual try-on from approved seller imagery. Evaluate lighting, pose, accuracy and accessibility across devices.
-- Improve photo guidance and broaden segmentation coverage before using frame assets in virtual try-on.
+- Shipped listing comparisons against a private comfortable pair, with signed measurement differences and uncertainty.
+- Shipped browser-only photo try-on from seller-approved cutouts with adjustable eye alignment.
+- Shipped guided front-photo cropping. Broader segmentation coverage and live camera try-on remain future improvements.
 - Explore broken-frame replacement discovery as a separate feature built on confirmed frame dimensions.
 
 ## Phase 4 — Requests, alerts and exchanges

@@ -48,6 +48,12 @@ For local development, the API bootstraps the schema and applies pending files f
 
 Before a public launch, add verified email and account recovery, reporting and moderation, and operational retention and deletion policies. Normalized listing photos and confirmed frame cutouts live in PostgreSQL so their writes are atomic with listing creation.
 
+## Private fit comparison and photo try-on
+
+The listing page compares recorded dimensions against the signed-in buyer’s private comfortable pair. It skips absent dimensions and accounts for the seller-side uncertainty estimate where available. This comparison does not calculate fit or optical suitability.
+
+New scans store lens-centre coordinates in the cutout’s own pixel space. Migration 005 defaults all cutouts to private and requires both geometry and an asset before sharing. The preview asset endpoint checks authentication, listing status and consent on each request. Sellers can revoke consent through listing controls. Browser photo input uses a temporary object URL and a two-point similarity transform over the image. The browser never submits the buyer’s photo or eye positions.
+
 ## Future integrations
 
 Use listing UUIDs as the boundary between the marketplace and future services. Fit and optical verification services can consume confirmed frame dimensions and write versioned observations linked to listings. Future recommendation services can consume opt-in features without changing account authentication or listing ownership. Long-running analysis and graph computation belong in separate workers. Lens values should remain behind explicit, purpose-specific consent on each future data path.

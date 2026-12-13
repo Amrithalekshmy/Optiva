@@ -48,6 +48,12 @@ Prices use Indian rupees. Buyers and sellers can coordinate through inquiries. C
 
 See [Architecture](ARCHITECTURE.md) and the [Roadmap](ROADMAP.md) for deployment considerations and future work.
 
+## Phase 3 fit and try-on
+
+Open a measured listing to compare its dimensions with **My comfortable pair**. Differences are shown only where both pairs have a recorded value, with uncertainty shown for photo estimates.
+
+Sellers can crop the front photo before scanning and opt in to sharing a newly scanned cutout. They can turn sharing off from the listing. Signed-in shoppers can add a front-facing photo, mark both eye centres, fine-tune the position, and remove the photo at any time. The photo stays in the browser. Try-on is a 2D style preview. Existing cutouts without alignment data require a new scan.
+
 ## License
 
 Optiva source is available under the [MIT License](LICENSE). The bundled eyewear imagery is original to this project. Third-party code remains under its own license. See [Third-party notices](THIRD_PARTY_NOTICES.md).
