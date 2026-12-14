@@ -13,6 +13,7 @@ export default async function AccountPage() {
   return <section className="shell page-space">
     <div className="section-heading"><h1>Your account</h1><SignOut /></div>
     <nav className="actions" aria-label="Private eyewear profile">
+      <Link className="button outline" href="/requests">Requests and swaps</Link>
       <Link className="button outline" href="/account/prescription">My prescription</Link>
       <Link className="button outline" href="/account/comfortable-frame">My comfortable pair</Link>
     </nav>
