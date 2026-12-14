@@ -46,6 +46,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
         <h2>{filtered ? "Find your pair" : "Explore the marketplace"}</h2></div>
         <div className="actions">
           <Link href="/recommendations">Compare with my prescription</Link>
+          <Link href="/requests">Request a frame</Link>
           {filtered && <Link href="/#marketplace">Clear filters</Link>}
         </div>
       </div>
