@@ -9,6 +9,7 @@ from .frame_models import FrameDetails
 from .frame_store import get_listing_frame, save_listing_frame
 from .images import MAX_PHOTO_BYTES, normalize_photo
 from .models import Condition, LensType, ListingInput, Prescription, Shape, Sort
+from .request_matching import notify_listing
 from .security import require_user, session_user, throttle
 
 router = APIRouter()
@@ -114,6 +115,7 @@ def publish(request: Request, payload: Annotated[str, Form(max_length=5000)],
                                [(listing_id, index, image) for index, image in enumerate(images)])
         if data.frame:
             save_listing_frame(conn, listing_id, user["id"], data.frame)
+        notify_listing(conn, listing_id)
     return {"id": listing_id}
 
 @router.delete("/listings/{listing_id}", status_code=204)
