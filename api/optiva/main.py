@@ -20,6 +20,7 @@ from .security import session_user
 from .try_on import router as try_on
 from .frame_requests import router as frame_requests
 from .swaps import router as swaps
+from .passports import router as passports
 
 UPLOAD_LIMITS = {
     "/listings": 21 * 1024 * 1024,
@@ -51,6 +52,7 @@ app.include_router(recommendations)
 app.include_router(try_on)
 app.include_router(frame_requests)
 app.include_router(swaps)
+app.include_router(passports)
 
 @app.middleware("http")
 async def protect_requests(request: Request, call_next):
