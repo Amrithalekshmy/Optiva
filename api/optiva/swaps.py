@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .models import Input
+from .passports import transfer_swap_passports
 from .security import require_user, throttle
 from .swap_graph import find_cycle
 
@@ -90,6 +91,7 @@ def decide(swap_id: UUID, data: Decision, request: Request, user=Depends(require
         raise HTTPException(409, "This action is unavailable at the current stage.")
 
 def complete_swap(conn, swap_id):
+    transfer_swap_passports(conn, swap_id)
     conn.execute("""UPDATE listings SET active=false,prescription=NULL,share_prescription=false WHERE id IN
         (SELECT gives_id FROM frame_swap_legs WHERE swap_id=%s)""", (swap_id,))
     conn.execute("""UPDATE frame_requests SET active=false WHERE id IN
