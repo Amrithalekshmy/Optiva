@@ -44,7 +44,7 @@ For hosted PostgreSQL, including Supabase, use a direct or session-pooled connec
 
 OCR works best with clear English tables labeled SPH, CYL, and AXIS. Handwriting, unlabeled columns and visually ambiguous values may need manual entry. Frame tracing works best with full rims on a plain, contrasting background. Estimates can vary with perspective and reflections. Frame categories and colours are broad suggestions.
 
-Prices use Indian rupees. Buyers and sellers can coordinate through inquiries. Checkout, shipping, exchanges, virtual try-on, and broken-frame discovery remain future work.
+Prices use Indian rupees. Buyers and sellers can coordinate through inquiries. Checkout, shipping, disputes, and broken-frame discovery remain future work.
 
 See [Architecture](ARCHITECTURE.md) and the [Roadmap](ROADMAP.md) for deployment considerations and future work.
 
@@ -53,6 +53,14 @@ See [Architecture](ARCHITECTURE.md) and the [Roadmap](ROADMAP.md) for deployment
 Open a measured listing to compare its dimensions with **My comfortable pair**. Differences are shown only where both pairs have a recorded value, with uncertainty shown for photo estimates.
 
 Sellers can crop the front photo before scanning and opt in to sharing a newly scanned cutout. They can turn sharing off from the listing. Signed-in shoppers can add a front-facing photo, mark both eye centres, fine-tune the position, and remove the photo at any time. The photo stays in the browser. Try-on is a 2D style preview. Existing cutouts without alignment data require a new scan.
+
+## Phase 4 and 5
+
+Open **Requests and swaps** to save frame criteria, see current matches and opt into in-app alerts for newly published listings. Add one active listing as a swap offer to look for two- or three-person cycles. Every participant must accept. Pending proposals expire in three days, agreed swaps in seven. Arrange the exchange using listing inquiries and confirm the handoff only after it takes place.
+
+Create a passport from an active listing. Share frame details, repair and transfer history, and recorded optician measurements independently. Download the sections you can access as JSON. A completed swap transfers existing passports and turns sharing off for the new owner.
+
+**Optician onboarding.** An operator checks the provider’s credentials and account ID outside Optiva, then runs `python -m optiva.optician_admin MEMBER_UUID --clinic "Clinic name"` from `api` with an authorized database connection. Use `--revoke` to remove access. Approved opticians can record measurements from an inspection requested by a passport owner. Lens suitability still requires a separate optical assessment.
 
 ## License
 

@@ -37,10 +37,11 @@ def register(client, name):
     assert "SameSite=lax" in response.headers["set-cookie"]
     return response.json()["id"], email
 
-def publish(client, title, price, shared):
+def publish(client, title, price, shared, shape="Round", width=None):
     data = {
         "title": title, "brand": "Studio", "description": "Acetate frame in excellent condition.",
-        "price": price, "condition": "Very good", "shape": "Round", "lens_type": "Single vision",
+        "price": price, "condition": "Very good", "shape": shape, "lens_type": "Single vision",
+        "frame": {"frame_width": width} if width is not None else None,
         "prescription": {"right": {"sphere": -1.5}, "left": {"sphere": -1.75}},
         "share_prescription": shared,
     }
@@ -213,3 +214,107 @@ def test_frame_drafts_are_consumed_only_by_their_seller(api):
     assert api.put(url + "/try-on", json={"enabled": True}).status_code == 204
     assert api.delete(url).status_code == 204
     assert api.get(url + "/try-on-asset").status_code == 404
+
+def sign_in(api, email):
+    response = api.post("/account/login", json={"email": email, "password": PASSWORD})
+    assert response.status_code == 200, response.text
+
+def create_request(api, **criteria):
+    response = api.post("/frame-requests", json=criteria)
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+def test_requests_match_width_and_budget_and_isolate_opted_in_alerts(api):
+    _, buyer = register(api, "Buyer")
+    request_id = create_request(api, shape="Round", max_price=800, min_width=125, alerts=True)
+    register(api, "Another buyer")
+    quiet = create_request(api, shape="Round", max_price=800, alerts=False)
+    register(api, "Seller")
+    publish(api, "Unmeasured", 700, False)
+    publish(api, "Over budget", 850, False, width=130)
+    hit = publish(api, "Fits criteria", 700, False, width=130)
+    assert api.get("/frame-requests").json()["alerts"] == []
+    assert api.put(f"/frame-requests/{quiet}/alerts", json={"enabled":True}).status_code == 404
+    sign_in(api,buyer)
+    data = api.get("/frame-requests").json()
+    assert [item["id"] for item in data["matches"]] == [hit]
+    assert [item["id"] for item in data["alerts"]] == [hit]
+    assert api.put(f"/frame-requests/{request_id}/alerts/{hit}").status_code == 204
+    assert api.get("/frame-requests").json()["alerts"][0]["seen_at"]
+    assert api.put(f"/frame-requests/{request_id}/alerts",json={"enabled":False}).status_code == 204
+    assert api.get("/frame-requests").json()["alerts"] == []
+
+def test_three_person_handoff_transfers_passport_and_protects_verified_records(api):
+    first_id, first = register(api, "First person")
+    first_offer = publish(api, "Round offer", 500, False, shape="Round", width=130)
+    passport = api.post(f"/listings/{first_offer}/passport").json()["id"]
+    path = f"/passports/{passport}"
+    assert api.post(path + "/repairs", json={"description":"Replaced a temple screw."}).status_code == 201
+    first_request = create_request(api, shape="Square", offer_id=first_offer)
+    _, second = register(api, "Second person")
+    second_offer = publish(api, "Square offer", 500, False, shape="Square")
+    create_request(api, shape="Rectangle",offer_id=second_offer)
+    _, third = register(api, "Third person")
+    third_offer = publish(api, "Rectangle offer", 500, False, shape="Rectangle")
+    create_request(api,shape="Round",offer_id=third_offer)
+    optician_id, optician = register(api, "Optician")
+    assert api.get(path).status_code == 404
+    assert not api.get("/optician-checks").json()["eligible"]
+    with app.state.pool.connection() as conn:
+        conn.execute("INSERT INTO opticians (member_id,clinic) VALUES (%s,'Approved Test Clinic')",(optician_id,))
+    sign_in(api,first)
+    assert api.post(path + "/checks",json={"optician_id":optician_id}).status_code == 201
+    assert api.get(path).json()["checks"][0]["status"] == "pending"
+    sign_in(api,optician)
+    check_id=api.get("/optician-checks").json()["checks"][0]["id"]
+    assert api.put(f"/optician-checks/{check_id}",json={"action":"record","measurements":{"frame_width":130}}).status_code == 422
+    assert api.put(f"/optician-checks/{check_id}",json={
+        "action":"record","attested":True,"measurements":{"frame_width":130}}).status_code == 204
+    sign_in(api,first)
+    assert api.put(path,json={"share_checks":True}).status_code == 204
+    api.post("/account/logout")
+    public=api.get(path).json()
+    assert public["frame"] is None and public["history"] == []
+    assert public["checks"][0]["measurements"] == {"frame_width":130}
+    sign_in(api,first)
+    response=api.post("/swaps",json={"request_id":first_request})
+    assert response.status_code == 201,response.text
+    swap=f'/swaps/{response.json()["id"]}'
+    assert api.post("/swaps",json={"request_id":first_request}).status_code == 404
+    sign_in(api,optician)
+    assert api.get("/swaps").json() == []
+    assert api.put(swap,json={"action":"accept"}).status_code == 404
+    for member in (first,second,third):
+        sign_in(api,member)
+        assert api.put(swap,json={"action":"accept"}).status_code == 204
+    for member in (first,second):
+        sign_in(api,member)
+        assert api.put(swap,json={"action":"confirm_handoff"}).status_code == 204
+    sign_in(api,first)
+    assert api.get(path).json()["owner"]
+    sign_in(api,third)
+    assert api.put(swap,json={"action":"confirm_handoff"}).status_code == 204
+    detail=api.get(path).json()
+    assert detail["owner"] and detail["history"][0]["kind"] == "transfer"
+    assert not any(detail["sharing"].values())
+    assert api.get("/swaps").json()[0]["state"] == "completed"
+    sign_in(api,first)
+    assert api.get(path).status_code == 404
+    assert api.put(path,json={"share_frame":True}).status_code == 404
+
+def test_swaps_withdraw_and_expire_without_consuming_listings(api):
+    _, first = register(api,"First")
+    listing = publish(api,"Round listing",500,False)
+    request_id = create_request(api,shape="Square",offer_id=listing)
+    register(api,"Second")
+    other = publish(api,"Square listing",500,False,shape="Square")
+    create_request(api,shape="Round",offer_id=other)
+    sign_in(api,first)
+    initial = api.post("/swaps",json={"request_id":request_id}).json()["id"]
+    assert api.put(f"/swaps/{initial}",json={"action":"withdraw"}).status_code == 204
+    next_swap = api.post("/swaps",json={"request_id":request_id}).json()["id"]
+    with app.state.pool.connection() as conn:
+        conn.execute("UPDATE frame_swaps SET expires_at=now()-interval '1 day' WHERE id=%s",(next_swap,))
+    assert api.put(f"/swaps/{next_swap}",json={"action":"accept"}).status_code == 409
+    assert api.get(f"/listings/{listing}").json()["active"]
+    assert {item["state"] for item in api.get("/swaps").json()} == {"cancelled","expired"}

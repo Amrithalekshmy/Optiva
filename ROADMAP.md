@@ -23,14 +23,14 @@
 
 ## Phase 4 — Requests, alerts and exchanges
 
-- Let buyers post requests and opt into automatic match notifications.
-- Represent offers and requests as a graph. Propose multi-person exchange cycles with consent, expiry and a fallback for withdrawals.
+- Shipped saved buyer requests, current matches and opt-in in-app alerts.
+- Shipped two- and three-person swap proposals with acceptance, withdrawal, expiry and handoff confirmation.
 - Evaluate checkout, delivery and dispute handling separately from the matching engine.
 
 ## Phase 5 — Eyewear passports and professional verification
 
-- Record frame details, repairs and transfers in a portable digital passport.
-- Build a workflow for participating optical professionals to verify measurements and record verification dates.
-- Give members control over which passport fields are shared.
+- Shipped portable eyewear passports with frame details, repairs and confirmed swap transfers.
+- Shipped owner-requested frame measurement checks with operator-approved opticians.
+- Shipped separate sharing controls for frame details, history and recorded checks.
 
 Every phase involving lens data requires explicit consent and a retention policy. An optician should assess prescription suitability and fit before a member wears pre-owned prescription lenses.

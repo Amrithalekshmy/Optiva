@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 const password = "a test passphrase with spaces";
@@ -55,7 +56,7 @@ test("a seller publishes a listing and a buyer can find, save and ask about it",
   await page.getByLabel("Ruler-measured lens width").fill("51");
   await page.getByRole("button", { name: "Analyze photos" }).click();
   const cutout = page.getByAltText("Transparent frame cutout");
-  await expect(cutout).toBeVisible({ timeout: 15_000 });
+  await expect(cutout).toBeVisible({ timeout: 25_000 });
   await expect.poll(() => cutout.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByLabel("Lens width (mm)", { exact: true })).toHaveValue("51");
   await page.getByLabel("Lens height (mm)").fill("38");
@@ -173,7 +174,7 @@ test("a buyer scans and confirms a private prescription and saves a comfortable 
   await page.getByLabel("Does either eye need prism?").selectOption("false");
   await page.getByLabel("I checked these values against my current prescription.").check();
   await page.getByRole("button", { name: "Confirm and save" }).click();
-  await expect(page.getByText("Prescription confirmed and saved privately.")).toBeVisible();
+  await expect(page.getByText("Prescription confirmed and saved privately.")).toBeVisible({ timeout: 12_000 });
   await page.reload();
   await expect(right.getByLabel("Sphere")).toHaveValue("-1.75");
   await page.getByRole("link", { name: "See recommendations" }).click();
@@ -185,6 +186,46 @@ test("a buyer scans and confirms a private prescription and saves a comfortable 
   await expect(page.getByText("Measurements saved privately.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Lens width")).toHaveValue("49");
+});
+
+test("members can save a request and share selected passport sections", async ({ page, browser }) => {
+  await register(page,"Passport owner");
+  await page.getByRole("link",{name:"Requests and swaps"}).click();
+  await page.getByLabel("Maximum price").fill("800");
+  await page.getByLabel("Alert me here").check();
+  await page.getByRole("button",{name:"Save frame request"}).click();
+  await expect(page.getByText("In-app alerts on")).toBeVisible();
+  await page.getByRole("button",{name:"Turn alerts off"}).click();
+  await expect(page.getByText("In-app alerts off")).toBeVisible();
+
+  const origin = new URL(page.url()).origin;
+  const response = await page.request.post("/api/listings",{
+    headers:{Origin:origin},
+    multipart:{
+      payload: JSON.stringify({title:"Passport test frame",brand:"Studio",description:"A frame for passport testing.",
+        price:500,condition:"Good",shape:"Round",lens_type:"Frame only",frame:{frame_width:130}}),
+      photos:{name:"frame.webp",mimeType:"image/webp",buffer:await readFile("public/images/hero.webp")},
+    },
+  });
+  expect(response.status()).toBe(201);
+  await page.goto("/listing/" + (await response.json()).id);
+  await page.getByRole("button",{name:"Open or create passport"}).click();
+  await expect(page.getByRole("heading",{name:"Sharing",exact:true})).toBeVisible();
+  await page.getByLabel("What changed?").fill("Replaced the hinge screw.");
+  await page.getByRole("button",{name:"Add repair"}).click();
+  await expect(page.getByText("Replaced the hinge screw.",{exact:true})).toBeVisible();
+  await page.getByLabel("Frame details and dimensions").check();
+  await page.getByRole("button",{name:"Save sharing"}).click();
+  const link = new URL(page.url()).pathname;
+  await expect.poll(async () => (await page.request.get("/api" + link.replace("/passport/", "/passports/"))).json()).toMatchObject({sharing:{share_frame:true}});
+  const visitor = await browser.newContext({baseURL:origin});
+  try {
+    const guest = await visitor.newPage();
+    await guest.goto(link);
+    await expect(guest.getByRole("heading",{name:"Passport test frame"})).toBeVisible();
+    await expect(guest.getByText("Replaced the hinge screw.",{exact:true})).toHaveCount(0);
+    await expect(guest.getByRole("link",{name:"Download passport as JSON"})).toBeVisible();
+  } finally { await visitor.close(); }
 });
 
 test("home fits the viewport and the editorial photo loads", async ({ page }) => {

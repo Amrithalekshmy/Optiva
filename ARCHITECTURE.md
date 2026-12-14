@@ -54,6 +54,12 @@ The listing page compares recorded dimensions against the signed-in buyer’s pr
 
 New scans store lens-centre coordinates in the cutout’s own pixel space. Migration 005 defaults all cutouts to private and requires both geometry and an asset before sharing. The preview asset endpoint checks authentication, listing status and consent on each request. Sellers can revoke consent through listing controls. Browser photo input uses a temporary object URL and a two-point similarity transform over the image. The browser never submits the buyer’s photo or eye positions.
 
+## Requests, swaps and passports
+
+The request matcher uses shape, a maximum price, and known total frame width. An opted-in request receives one in-app alert per new matching listing. Swaps search the 100 most recent eligible requests for a two- or three-person directed cycle. A shared PostgreSQL advisory lock serializes proposals, decisions, request closure and listing archival. Completion archives the exchanged listings and transfers their passports in one transaction.
+
+Passports snapshot frame metadata without prescription values or seller contact details. Owners control each public section separately. Confirmed handoff transfers an existing passport, appends a transfer event, resets sharing, and cancels pending checks. The optician directory is operator-managed. Verification records require an assigned, active optician and an explicit inspection attestation.
+
 ## Future integrations
 
 Use listing UUIDs as the boundary between the marketplace and future services. Fit and optical verification services can consume confirmed frame dimensions and write versioned observations linked to listings. Future recommendation services can consume opt-in features without changing account authentication or listing ownership. Long-running analysis and graph computation belong in separate workers. Lens values should remain behind explicit, purpose-specific consent on each future data path.
