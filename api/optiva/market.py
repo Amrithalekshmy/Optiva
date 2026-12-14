@@ -55,8 +55,11 @@ def detail(listing_id: UUID, request: Request, user=Depends(session_user)):
             EXISTS(SELECT 1 FROM saved s WHERE s.member_id=%s AND s.listing_id=l.id) AS saved"""
             + FROM + " WHERE l.id=%s AND (l.active OR l.seller_id=%s)", (viewer, listing_id, viewer)).fetchone()
         frame = get_listing_frame(conn, listing_id) if item else None
+        passport = conn.execute("""SELECT id FROM eyewear_passports WHERE listing_id=%s
+            AND (share_frame OR share_history OR share_checks)""", (listing_id,)).fetchone() if item else None
     if item is None:
         raise HTTPException(404, "Listing not found.")
+    item["passport_id"] = passport["id"] if passport else None
     item["frame"] = frame["measurements"] if frame else None
     item["has_frame_asset"] = bool(frame and frame["has_asset"] and viewer == item["seller_id"])
     item["try_on_ready"] = bool(frame and frame["try_on_enabled"] and item["active"])
@@ -106,6 +109,7 @@ def publish(request: Request, payload: Annotated[str, Form(max_length=5000)],
     encrypted = request.app.state.cipher.encrypt(data.prescription.model_dump_json().encode()) if data.prescription else None
     listing_id = uuid4()
     with pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(584031)")
         conn.execute("""INSERT INTO listings
             (id,seller_id,title,brand,description,price,condition,shape,lens_type,prescription,share_prescription)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",

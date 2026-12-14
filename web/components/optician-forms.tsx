@@ -21,10 +21,10 @@ export function RequestCheck({ id, opticians, pending }: {id:string; opticians:O
 export function RecordCheck({ id }: {id:string}) {
   return <div className="form-stack">
     <MarketAction path={"/optician-checks/" + id} method="PUT" title="Record measurements"
-      body={(f) => ({action:"record",measurements:Object.fromEntries(dimensions.map(([key]) => [key,numberField(f,key)]))})}>
+      body={(f) => ({action:"record",attested:f.has("attested"),measurements:Object.fromEntries(dimensions.map(([key]) => [key,numberField(f,key)]))})}>
       <div className="measure-grid">{dimensions.map(([key,label,min,max]) =>
         <label key={key}>{label} (mm)<input name={key} type="number" min={min} max={max} step="0.1" /></label>)}</div>
-      <label className="check"><input type="checkbox" required /> I inspected and measured this frame.</label>
+      <label className="check"><input type="checkbox" name="attested" required /> I inspected and measured this frame.</label>
     </MarketAction>
     <MarketAction path={"/optician-checks/" + id} method="PUT" title="Decline request" body={() => ({action:"decline"})} />
   </div>;

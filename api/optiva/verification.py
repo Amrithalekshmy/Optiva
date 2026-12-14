@@ -18,10 +18,11 @@ class CheckRequest(Input):
 class CheckDecision(Input):
     action: Literal["record", "decline"]
     measurements: FrameDimensions | None = None
+    attested: bool = False
 
     @model_validator(mode="after")
     def check_values(self):
-        if self.action == "record" and not (self.measurements and self.measurements.model_dump(exclude_none=True)):
+        if self.action == "record" and not (self.attested and self.measurements and self.measurements.model_dump(exclude_none=True)):
             raise ValueError("Record at least one measured dimension.")
         return self
 

@@ -19,7 +19,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [listing, viewer] = await Promise.all([
-    fromApi<Detail & {frame: FrameDetails | null; has_frame_asset: boolean; try_on_ready: boolean; try_on_geometry: CutoutGeometry | null; can_manage_try_on: boolean }>("/listings/" + id, true).catch((error) => {
+    fromApi<Detail & {frame: FrameDetails | null; has_frame_asset: boolean; try_on_ready: boolean; try_on_geometry: CutoutGeometry | null; can_manage_try_on: boolean; passport_id: string | null }>("/listings/" + id, true).catch((error) => {
       if (error instanceof ApiError && [404, 422].includes(error.status)) notFound();
       throw error;
     }),
@@ -76,6 +76,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       {item.try_on_ready && !viewer && <Link className="text-link" href={signIn("/listing/" + id)}>Sign in for virtual try-on</Link>}
       {item.can_manage_try_on && <TryOnConsent id={id} enabled={item.try_on_ready} />}
     </section>}
+    {item.passport_id && <p><Link className="text-link" href={"/passport/" + item.passport_id}>View shared eyewear passport</Link></p>}
     {item.active && item.is_owner && <PassportCreate id={id} />}
     {hasMeasurements && item.frame && <FitComparison id={id} signedIn={Boolean(viewer)} reference={fit?.frame ?? null} listing={item.frame.dimensions} />}
     {item.frame && <FrameSpecifications frame={item.frame} assetUrl={item.has_frame_asset ? "/api/listings/" + id + "/frame-asset" : undefined} />}

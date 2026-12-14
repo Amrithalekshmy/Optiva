@@ -35,6 +35,8 @@ export function FrameRequests({ data, listings }: { data: RequestDashboard; list
         <h3>{item.shape ?? "Any shape"}{item.max_price ? " · up to " + priceText(item.max_price) : ""}</h3>
         {(item.min_width || item.max_width) && <p>Frame width {item.min_width ?? "any minimum"} to {item.max_width ?? "any maximum"} mm</p>}
         <p>{item.alerts ? "In-app alerts on" : "In-app alerts off"}</p>
+        <MarketAction path={"/frame-requests/" + item.id + "/alerts"} method="PUT"
+          title={item.alerts ? "Turn alerts off" : "Turn alerts on"} body={() => ({enabled:!item.alerts})} />
         {data.matches.filter((hit) => hit.request_id === item.id).map((hit) =>
           <p key={hit.id}><Link className="text-link" href={"/listing/" + hit.id}>{hit.title}</Link> · {priceText(hit.price)}</p>)}
         {item.offer_title && <><p>Offering {item.offer_title}</p>

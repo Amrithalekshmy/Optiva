@@ -26,6 +26,7 @@ def mine(request: Request, user=Depends(require_user)):
 @router.post("/listings/{listing_id}/passport", status_code=201)
 def create(listing_id: UUID, request: Request, user=Depends(require_user)):
     with request.app.state.pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(584031)")
         listing = conn.execute("""SELECT title,brand,shape FROM listings
             WHERE id=%s AND seller_id=%s AND active FOR UPDATE""", (listing_id,user["id"])).fetchone()
         if not listing:

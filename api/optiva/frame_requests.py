@@ -2,11 +2,15 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from .models import Input
 from .request_matching import FrameRequest, MATCH_SQL
 from .swaps import cancel_related
 from .security import require_user, throttle
 
 router = APIRouter(prefix="/frame-requests")
+
+class AlertPreference(Input):
+    enabled: bool
 
 @router.get("")
 def mine(request: Request, user=Depends(require_user)):
@@ -31,6 +35,7 @@ def create(data: FrameRequest, request: Request, user=Depends(require_user)):
     throttle(pool, ("frame-request:" + str(user["id"]), 12))
     request_id = uuid4()
     with pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(584031)")
         conn.execute("SELECT id FROM members WHERE id=%s FOR UPDATE", (user["id"],))
         if conn.execute("SELECT count(*) AS n FROM frame_requests WHERE buyer_id=%s AND active", (user["id"],)).fetchone()["n"] >= 25:
             raise HTTPException(409, "Close an existing request before adding another.")
@@ -54,6 +59,16 @@ def close(request_id: UUID, request: Request, user=Depends(require_user)):
                             (request_id,user["id"])).rowcount:
             raise HTTPException(404, "Request not found.")
         cancel_related(conn, "request", request_id)
+
+@router.put("/{request_id}/alerts", status_code=204)
+def set_alerts(request_id: UUID, data: AlertPreference, request: Request, user=Depends(require_user)):
+    with request.app.state.pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(584031)")
+        if not conn.execute("""UPDATE frame_requests SET alerts=%s
+            WHERE id=%s AND buyer_id=%s AND active""", (data.enabled,request_id,user["id"])).rowcount:
+            raise HTTPException(404, "Request not found.")
+        if not data.enabled:
+            conn.execute("DELETE FROM frame_alerts WHERE request_id=%s", (request_id,))
 
 @router.put("/{request_id}/alerts/{listing_id}", status_code=204)
 def seen(request_id: UUID, listing_id: UUID, request: Request, user=Depends(require_user)):
