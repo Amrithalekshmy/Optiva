@@ -76,6 +76,10 @@ def detail(passport_id: UUID, request: Request, user=Depends(session_user)):
         if owner or row["share_history"]:
             result["history"] = conn.execute("""SELECT kind,description,created_at FROM passport_events
                 WHERE passport_id=%s ORDER BY created_at DESC LIMIT 100""", (passport_id,)).fetchall()
+        if owner or row["share_checks"]:
+            result["checks"] = conn.execute("""SELECT status,clinic,requested_at,recorded_at,measurements
+                FROM passport_checks WHERE passport_id=%s AND (%s OR status='recorded')
+                ORDER BY requested_at DESC LIMIT 100""", (passport_id,owner)).fetchall()
     return result
 
 def transfer_swap_passports(conn, swap_id):
@@ -86,6 +90,7 @@ def transfer_swap_passports(conn, swap_id):
         WHERE original.swap_id=%s AND p.listing_id=original.gives_id AND p.owner_id=original.member_id
         RETURNING p.id""", (swap_id,)).fetchall()
     for row in moved:
+        conn.execute("UPDATE passport_checks SET status='cancelled' WHERE passport_id=%s AND status='pending'", (row["id"],))
         conn.execute("""INSERT INTO passport_events (id,passport_id,kind,description)
             VALUES (%s,%s,'transfer','Ownership updated after every swap participant confirmed handoff.')""",
             (uuid4(),row["id"]))
