@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .request_matching import FrameRequest, MATCH_SQL
+from .swaps import cancel_related
 from .security import require_user, throttle
 
 router = APIRouter(prefix="/frame-requests")
@@ -52,6 +53,7 @@ def close(request_id: UUID, request: Request, user=Depends(require_user)):
         if not conn.execute("UPDATE frame_requests SET active=false WHERE id=%s AND buyer_id=%s",
                             (request_id,user["id"])).rowcount:
             raise HTTPException(404, "Request not found.")
+        cancel_related(conn, "request", request_id)
 
 @router.put("/{request_id}/alerts/{listing_id}", status_code=204)
 def seen(request_id: UUID, listing_id: UUID, request: Request, user=Depends(require_user)):

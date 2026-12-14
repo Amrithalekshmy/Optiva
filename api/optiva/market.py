@@ -10,6 +10,7 @@ from .frame_store import get_listing_frame, save_listing_frame
 from .images import MAX_PHOTO_BYTES, normalize_photo
 from .models import Condition, LensType, ListingInput, Prescription, Shape, Sort
 from .request_matching import notify_listing
+from .swaps import cancel_related
 from .security import require_user, session_user, throttle
 
 router = APIRouter()
@@ -121,10 +122,12 @@ def publish(request: Request, payload: Annotated[str, Form(max_length=5000)],
 @router.delete("/listings/{listing_id}", status_code=204)
 def archive(listing_id: UUID, request: Request, user=Depends(require_user)):
     with request.app.state.pool.connection() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(584031)")
         result = conn.execute("""UPDATE listings SET active=false, prescription=NULL,share_prescription=false
             WHERE id=%s AND seller_id=%s""", (listing_id,user["id"]))
         if not result.rowcount:
             raise HTTPException(404, "Listing not found.")
+        cancel_related(conn, "listing", listing_id)
 
 @router.get("/account/listings")
 def own_listings(request: Request, user=Depends(require_user)):
