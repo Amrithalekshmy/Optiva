@@ -15,6 +15,7 @@ export default async function AccountPage() {
     <nav className="actions" aria-label="Private eyewear profile">
       <Link className="button outline" href="/requests">Requests and swaps</Link>
       <Link className="button outline" href="/passports">My passports</Link>
+      <Link className="button outline" href="/optician">Optician requests</Link>
       <Link className="button outline" href="/account/prescription">My prescription</Link>
       <Link className="button outline" href="/account/comfortable-frame">My comfortable pair</Link>
     </nav>
